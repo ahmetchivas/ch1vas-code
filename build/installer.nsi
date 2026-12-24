@@ -5,7 +5,7 @@ Unicode true
 
 !define PROJECT_DIR "${__FILEDIR__}/.."
 !define APP_NAME "Ch1vas Code"
-!define APP_VERSION "1.8.0"
+!define APP_VERSION "1.9.0"
 !define APP_PUBLISHER "Ch1vas"
 !define APP_EXE "Ch1vas Code.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ch1vasCode"
@@ -23,7 +23,7 @@ BrandingText "${APP_NAME} ${APP_VERSION}"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 
-VIProductVersion "1.8.0.0"
+VIProductVersion "1.9.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1033 "FileVersion" "${APP_VERSION}"

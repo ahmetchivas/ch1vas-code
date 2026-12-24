@@ -1,7 +1,7 @@
-Ch1vas Code 1.8.0 - Windows Kurulumu
+Ch1vas Code 1.9.0 - Windows Kurulumu
 =====================================
 
-1) Ch1vas-Code-Setup-1.8.0.exe dosyasina cift tiklayin.
+1) Ch1vas-Code-Setup-1.9.0.exe dosyasina cift tiklayin.
 2) Windows "Windows protected your PC" uyarisi gosterirse:
    More info (Daha fazla bilgi) > Run anyway (Yine de calistir) secin.
    Kurulum dosyasi dijital imzali degildir; bu uyari normaldir.
@@ -12,6 +12,18 @@ Ch1vas Code 1.8.0 - Windows Kurulumu
 5) Masaustu ve Baslat menusunde "Ch1vas Code" kisayolu olusur.
 6) Kaldirmak icin: Ayarlar > Uygulamalar > Ch1vas Code > Kaldir
    veya Baslat menusundeki "Ch1vas Code'u Kaldir" kisayolunu kullanin.
+
+Yenilikler (1.9.0):
+- "Kitap" penceresine "Sira Sizde" sekmesi eklendi. Ders kitabindaki
+  uygulamalarin yaninda 57 Sira Sizde alistirmasi da tek tikla eklenir:
+  HTML5 31, CSS 20, JavaScript 6 alistirma.
+  - Satirlarda sayfa ve numara yazar: "Sayfa 60 - Sira Sizde 1" gibi.
+  - Eklenen dosya adi: sayfa-60-sira-sizde-1.html.
+  - Kitap menusunde "Sira Sizde" kisayolu vardir.
+  - Arastirma, tartisma ve ASP.NET (6. unite) gorevleri sayfa degildir;
+    eklenmedi.
+- Yardim menusune "Guncellemeleri kontrol et" komutu eklendi.
+- Otomatik guncelleme (1.8.0) aynen devam ediyor.
 
 Yenilikler (1.8.0):
 - Otomatik guncelleme eklendi. Uygulama acilista GitHub'daki surumleri

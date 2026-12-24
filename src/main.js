@@ -56,6 +56,7 @@ import { DEFAULT_CSS, DEFAULT_HTML } from './sample.js';
 import { applyStaticI18n, getEditorPhrases, getLanguage, setLanguage, t } from './i18n.js';
 import { INSERT_BLOCKS, PAGE_TEMPLATES, PAGE_TEMPLATE_ORDER, makeBlankHtml, starterContent, titleFromFileName } from './templates.js';
 import { BOOK_UNITS } from './book-apps.js';
+import { BOOK_EXERCISES } from './book-exercises.js';
 import {
   SOUND_PACKS,
   CUSTOM_SOUND_PACK,
@@ -74,7 +75,7 @@ const THEME_KEY = 'ch1vas-theme';
 const SETTINGS_KEY = 'ch1vas-settings';
 const SAVE_FOLDER_KEY = 'ch1vas-save-folder';
 const PROJECT_KEY = 'ch1vas-code-project-v2';
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const THEME_IDS = ['dark', 'light', 'midnight', 'forest', 'ocean', 'sepia', 'sunset'];
 const LIGHT_THEME_IDS = new Set(['light', 'sepia']);
 const THEME_SWATCH_COLORS = {
@@ -3437,6 +3438,9 @@ function handleAction(action, item) {
     case 'book-apps':
       openBookDialog(item?.dataset.bookUnit || 'all');
       break;
+    case 'check-updates':
+      checkUpdatesFromMenu();
+      break;
     case 'toggle-comment':
       if (view) {
         toggleComment(view);
@@ -3536,6 +3540,18 @@ function updateActionsMarkup() {
     );
   }
   return buttons.join('');
+}
+
+function checkUpdatesFromMenu() {
+  const api = updaterApi();
+  if (!api) {
+    toast(t('toast.updateWebOnly'));
+    return;
+  }
+  updateManualCheck = true;
+  updateStatus = { state: 'checking' };
+  toast(t('settings.updateChecking'));
+  api.check();
 }
 
 function setUpdater() {
@@ -3653,9 +3669,48 @@ function bookUnitLabel(unitId) {
   return t(`book.unit.${unitId}`);
 }
 
+function bookExerciseLabel(unitId, ex) {
+  const samePage = BOOK_EXERCISES.filter((item) => item.unit === unitId && item.page === ex.page);
+  const no = samePage.findIndex((item) => item.key === ex.key) + 1;
+  return { no, text: t('book.siraLabel', { page: ex.page, no }) };
+}
+
+function bookRowsFor(unit, kind) {
+  if (kind === 'app') {
+    return unit.apps.map((app) => ({
+      token: `${unit.id}:${app.no}`,
+      label: t('book.itemLabel', { page: app.page, no: app.no }),
+      title: app.title,
+      search: `${app.page} ${app.no} ${app.title}`,
+    }));
+  }
+  return BOOK_EXERCISES.filter((ex) => ex.unit === unit.id).map((ex) => {
+    const id = bookExerciseLabel(unit.id, ex);
+    return {
+      token: `${unit.id}:${ex.key}`,
+      label: id.text,
+      title: ex.title,
+      search: `${ex.page} ${id.no} ${ex.key} ${ex.title} sıra sizde sira sizde exercise practice`,
+    };
+  });
+}
+
+function bookRowHtml(row) {
+  return `
+        <div class="book-item">
+          <span class="book-item-page">${escapeHtml(row.label)}</span>
+          <span class="book-item-title">${escapeHtml(row.title)}</span>
+          <button class="dialog-btn dialog-btn-primary" type="button" data-book-add="${row.token}">${escapeHtml(t('book.add'))}</button>
+        </div>`;
+}
+
 function renderBookTabs() {
   if (!refs.bookTabs) return;
-  const tabs = [{ id: 'all', label: t('book.tabAll') }, ...BOOK_UNITS.map((unit) => ({ id: unit.id, label: bookUnitLabel(unit.id) }))];
+  const tabs = [
+    { id: 'all', label: t('book.tabAll') },
+    ...BOOK_UNITS.map((unit) => ({ id: unit.id, label: bookUnitLabel(unit.id) })),
+    { id: 'sira', label: t('book.tabSira') },
+  ];
   refs.bookTabs.innerHTML = tabs
     .map((tab) => `<button class="book-tab${bookUnit === tab.id ? ' is-active' : ''}" type="button" role="tab" aria-selected="${bookUnit === tab.id}" data-book-unit="${tab.id}">${escapeHtml(tab.label)}</button>`)
     .join('');
@@ -3664,29 +3719,31 @@ function renderBookTabs() {
 function renderBookList() {
   if (!refs.bookList) return;
   const query = bookQuery.trim().toLowerCase();
-  const groups = BOOK_UNITS.filter((unit) => bookUnit === 'all' || unit.id === bookUnit).map((unit) => {
-    const apps = unit.apps.filter((app) => {
-      if (!query) return true;
-      const label = `${app.page} ${app.no} ${t('book.itemLabel', { page: app.page, no: app.no })} ${app.title}`.toLowerCase();
-      return label.includes(query);
-    });
-    if (!apps.length) return '';
-    const rows = apps
-      .map((app) => `
-        <div class="book-item">
-          <span class="book-item-page">${escapeHtml(t('book.itemLabel', { page: app.page, no: app.no }))}</span>
-          <span class="book-item-title">${escapeHtml(app.title)}</span>
-          <button class="dialog-btn dialog-btn-primary" type="button" data-book-add="${unit.id}:${app.no}">${escapeHtml(t('book.add'))}</button>
-        </div>`)
-      .join('');
-    return `<p class="dialog-section-label">${escapeHtml(bookUnitLabel(unit.id))}</p><div class="book-group">${rows}</div>`;
-  }).join('');
-  refs.bookList.innerHTML = groups || `<p class="field-hint">${escapeHtml(t('book.empty'))}</p>`;
+  const matches = (row) => !query || `${row.label} ${row.title} ${row.search}`.toLowerCase().includes(query);
+  const sections = [];
+  for (const unit of BOOK_UNITS) {
+    if (bookUnit === 'sira') {
+      const rows = bookRowsFor(unit, 'sira').filter(matches);
+      if (rows.length) sections.push({ heading: `${bookUnitLabel(unit.id)} · ${t('book.tabSira')}`, rows });
+      continue;
+    }
+    if (bookUnit !== 'all' && bookUnit !== unit.id) continue;
+    const apps = bookRowsFor(unit, 'app').filter(matches);
+    if (apps.length) sections.push({ heading: bookUnitLabel(unit.id), rows: apps });
+    const exercises = bookRowsFor(unit, 'sira').filter(matches);
+    if (exercises.length) sections.push({ heading: `${bookUnitLabel(unit.id)} · ${t('book.tabSira')}`, rows: exercises });
+  }
+  refs.bookList.innerHTML = sections.length
+    ? sections
+        .map((section) => `<p class="dialog-section-label">${escapeHtml(section.heading)}</p><div class="book-group">${section.rows.map(bookRowHtml).join('')}</div>`)
+        .join('')
+    : `<p class="field-hint">${escapeHtml(t('book.empty'))}</p>`;
 }
 
 function openBookDialog(unit = 'all') {
   if (!refs.bookDialog) return;
-  bookUnit = BOOK_UNITS.some((item) => item.id === unit) ? unit : 'all';
+  const validTabs = ['all', 'sira', ...BOOK_UNITS.map((item) => item.id)];
+  bookUnit = validTabs.includes(unit) ? unit : 'all';
   bookQuery = '';
   if (refs.bookSearch) refs.bookSearch.value = '';
   renderBookTabs();
@@ -3695,20 +3752,37 @@ function openBookDialog(unit = 'all') {
   requestAnimationFrame(() => refs.bookSearch?.focus());
 }
 
-function addBookApp(unitId, no) {
+function addBookApp(token) {
+  const [unitId, key] = String(token || '').split(':');
   const unit = BOOK_UNITS.find((item) => item.id === unitId);
-  const app = unit ? unit.apps.find((item) => item.no === no) : null;
-  if (!app) return;
-  const baseName = `sayfa-${app.page}-uygulama-${app.no}.html`;
+  if (!unit) return;
+  const isExercise = !/^\d+$/.test(key || '');
+  let item = null;
+  let baseName = '';
+  let page = 0;
+  let no = 0;
+  if (isExercise) {
+    item = BOOK_EXERCISES.find((ex) => ex.unit === unitId && ex.key === key) || null;
+    if (!item) return;
+    page = item.page;
+    no = bookExerciseLabel(unitId, item).no;
+    baseName = `sayfa-${page}-sira-sizde-${no}.html`;
+  } else {
+    no = Number(key);
+    item = unit.apps.find((app) => app.no === no) || null;
+    if (!item) return;
+    page = item.page;
+    baseName = `sayfa-${page}-uygulama-${no}.html`;
+  }
   let id = baseName;
-  if (state.files[baseName] && state.files[baseName].content === app.code) {
+  if (state.files[baseName] && state.files[baseName].content === item.code) {
     id = baseName;
   } else {
     id = uniqueFileName(baseName);
-    createFileRecord(id, app.code, { open: true });
+    createFileRecord(id, item.code, { open: true });
     if (state.showWelcome) enterEditor();
     scheduleAutosave();
-    toast(t('toast.bookAdded', { page: app.page, no: app.no, id }), 'success', 'FolderOpen');
+    toast(t(isExercise ? 'toast.bookSiraAdded' : 'toast.bookAdded', { page, no, id }), 'success', 'FolderOpen');
   }
   if (state.files[id] && state.activeFile !== id) openFile(id);
   if (state.showWelcome) enterEditor();
@@ -3901,8 +3975,7 @@ function bindEvents() {
     refs.bookList.addEventListener('click', (event) => {
       const button = event.target.closest('[data-book-add]');
       if (!button) return;
-      const [unitId, no] = button.dataset.bookAdd.split(':');
-      addBookApp(unitId, Number(no));
+      addBookApp(button.dataset.bookAdd);
     });
   }
 

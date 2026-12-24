@@ -136,6 +136,8 @@
                 <button class="menu-item" type="button" role="menuitem" data-action="book-apps" data-book-unit="html"><span class="menu-check"></span><span class="menu-label" data-i18n="book.unit.html">HTML5</span><span class="menu-shortcut"></span></button>
                 <button class="menu-item" type="button" role="menuitem" data-action="book-apps" data-book-unit="css"><span class="menu-check"></span><span class="menu-label" data-i18n="book.unit.css">CSS</span><span class="menu-shortcut"></span></button>
                 <button class="menu-item" type="button" role="menuitem" data-action="book-apps" data-book-unit="js"><span class="menu-check"></span><span class="menu-label" data-i18n="book.unit.js">JavaScript</span><span class="menu-shortcut"></span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="book-apps" data-book-unit="sira"><span class="menu-check"></span><span class="menu-label" data-i18n="book.tabSira">Exercises</span><span class="menu-shortcut"></span></button>
               </div>
             </div>
 
@@ -143,6 +145,7 @@
               <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.help">Help</button>
               <div class="menu-dropdown menu-dropdown-right" role="menu">
                 <button class="menu-item" type="button" role="menuitem" data-action="shortcuts"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.shortcuts">Keyboard shortcuts</span><span class="menu-shortcut">?</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="check-updates"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.checkUpdates">Check for updates</span><span class="menu-shortcut"></span></button>
                 <div class="menu-sep" role="separator"></div>
                 <button class="menu-item" type="button" role="menuitem" data-action="about"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.about">About Ch1vas Code</span><span class="menu-shortcut"></span></button>
               </div>
@@ -437,7 +440,7 @@
           <button class="icon-btn dialog-close" id="book-close" type="button" aria-label="Close dialog" data-i18n-aria-label="dialog.closeAria"><i data-lucide="x"></i></button>
           <div class="dialog-kicker"><i data-lucide="book-open"></i><span data-i18n="book.kicker">Web Uygulama Geliştirme 11</span></div>
           <h2 class="dialog-title" id="book-title" data-i18n="book.title">Book applications</h2>
-          <p class="dialog-lead" data-i18n="book.lead">Add any application from the textbook as a new page with one click. Names show the book page and application number.</p>
+          <p class="dialog-lead" data-i18n="book.lead">Add any application or Sıra Sizde exercise from the textbook as a new page with one click. Names show the book page and number.</p>
           <div class="book-tabs" id="book-tabs" role="tablist" aria-label="Book units" data-i18n-aria-label="book.tabsAria"></div>
           <input class="dialog-input book-search" id="book-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search by page, number or title" data-i18n-placeholder="book.searchPlaceholder" aria-label="Search applications" data-i18n-aria-label="book.searchAria">
           <div class="book-list" id="book-list"></div>
