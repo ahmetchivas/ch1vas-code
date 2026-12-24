@@ -75,7 +75,7 @@ const THEME_KEY = 'ch1vas-theme';
 const SETTINGS_KEY = 'ch1vas-settings';
 const SAVE_FOLDER_KEY = 'ch1vas-save-folder';
 const PROJECT_KEY = 'ch1vas-code-project-v2';
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 const THEME_IDS = ['dark', 'light', 'midnight', 'forest', 'ocean', 'sepia', 'sunset'];
 const LIGHT_THEME_IDS = new Set(['light', 'sepia']);
 const THEME_SWATCH_COLORS = {
@@ -346,6 +346,8 @@ const refs = {
   bookTabs: $('book-tabs'),
   bookSearch: $('book-search'),
   bookList: $('book-list'),
+  updateDialog: $('update-dialog'),
+  updateContent: $('update-content'),
 };
 refs.modeButtons = Array.from(refs.modeSwitch.querySelectorAll('.view-btn'));
 refs.deviceButtons = Array.from(refs.devicePresets.querySelectorAll('.device-btn'));
@@ -2609,6 +2611,7 @@ function applyLanguage(lang, { persist = true } = {}) {
 
   if (refs.dialog.open && currentInfoKind) openInfoDialog(currentInfoKind);
   if (refs.settingsDialog.open) renderSettingsDialog();
+  if (refs.updateDialog && refs.updateDialog.open) renderUpdateDialog();
   if (refs.bookDialog && refs.bookDialog.open) {
     renderBookTabs();
     renderBookList();
@@ -3501,6 +3504,7 @@ function handleAction(action, item) {
 let updateStatus = { state: 'idle' };
 let updateManualCheck = false;
 let updateWired = false;
+let updateDismissedVersion = null;
 
 function updaterApi() {
   return window.ch1vasUpdater && typeof window.ch1vasUpdater.check === 'function' ? window.ch1vasUpdater : null;
@@ -3523,6 +3527,8 @@ function updateStatusText() {
       return t('settings.updateUpToDate', { version });
     case 'error':
       return t('settings.updateError');
+    case 'restarting':
+      return t('update.restartingLead', { version });
     default:
       return t('settings.updateIdle');
   }
@@ -3530,16 +3536,146 @@ function updateStatusText() {
 
 function updateActionsMarkup() {
   if (!updaterApi()) return '';
-  const busy = updateStatus && (updateStatus.state === 'checking' || updateStatus.state === 'downloading');
+  const status = updateStatus || {};
+  const busy = status.state === 'checking' || status.state === 'downloading' || status.state === 'restarting';
   const buttons = [
     `<button class="dialog-btn" id="settings-update-check" type="button"${busy ? ' disabled' : ''}>${escapeHtml(t('settings.checkUpdates'))}</button>`,
   ];
-  if (updateStatus && updateStatus.state === 'downloaded') {
+  if (status.state === 'available') {
+    buttons.push(
+      `<button class="dialog-btn dialog-btn-primary" id="settings-update-download" type="button">${escapeHtml(t('settings.downloadUpdate'))}</button>`,
+    );
+  }
+  if (status.state === 'downloaded') {
     buttons.push(
       `<button class="dialog-btn dialog-btn-primary" id="settings-update-install" type="button">${escapeHtml(t('settings.restartUpdate'))}</button>`,
     );
   }
   return buttons.join('');
+}
+
+function refreshSettingsUpdateSection() {
+  if (!refs.settingsDialog || !refs.settingsDialog.open || !refs.settingsContent) return;
+  const statusEl = refs.settingsContent.querySelector('#settings-update-status');
+  const actionsEl = refs.settingsContent.querySelector('#settings-update-actions');
+  if (statusEl) statusEl.textContent = updateStatusText();
+  if (actionsEl) actionsEl.innerHTML = updateActionsMarkup();
+}
+
+function updateDialogMarkup(status) {
+  const version = status.version || APP_VERSION;
+  if (status.state === 'available') {
+    return `
+      <div class="dialog-kicker">${icon('Download')}${escapeHtml(t('update.kicker'))}</div>
+      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.availableTitle'))}</h2>
+      <p class="dialog-lead">${escapeHtml(t('update.availableLead', { version, current: APP_VERSION }))}</p>
+      <div class="dialog-actions">
+        <button class="dialog-btn" id="update-later" type="button">${escapeHtml(t('update.later'))}</button>
+        <button class="dialog-btn dialog-btn-primary" id="update-download" type="button">${escapeHtml(t('update.downloadNow'))}</button>
+      </div>`;
+  }
+  if (status.state === 'downloading') {
+    const percent = Math.max(0, Math.min(100, Number(status.percent) || 0));
+    return `
+      <div class="dialog-kicker">${icon('Download')}${escapeHtml(t('update.kicker'))}</div>
+      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.downloadingTitle'))}</h2>
+      <p class="dialog-lead">${escapeHtml(t('update.downloadingLead', { version }))}</p>
+      <div class="update-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>
+      <p class="update-percent" id="update-percent">${escapeHtml(t('update.percent', { percent }))}</p>`;
+  }
+  if (status.state === 'downloaded') {
+    return `
+      <div class="dialog-kicker">${icon('CircleCheck')}${escapeHtml(t('update.kicker'))}</div>
+      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.readyTitle'))}</h2>
+      <p class="dialog-lead">${escapeHtml(t('update.readyLead', { version }))}</p>
+      <div class="dialog-actions">
+        <button class="dialog-btn" id="update-later" type="button">${escapeHtml(t('update.later'))}</button>
+        <button class="dialog-btn dialog-btn-primary" id="update-restart" type="button">${escapeHtml(t('update.restart'))}</button>
+      </div>`;
+  }
+  if (status.state === 'restarting') {
+    return `
+      <div class="dialog-kicker">${icon('RefreshCw')}${escapeHtml(t('update.kicker'))}</div>
+      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.restartingTitle'))}</h2>
+      <p class="dialog-lead" style="margin-bottom: 0">${escapeHtml(t('update.restartingLead', { version }))}</p>`;
+  }
+  if (status.state === 'error') {
+    return `
+      <div class="dialog-kicker">${icon('TriangleAlert')}${escapeHtml(t('update.kicker'))}</div>
+      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.errorTitle'))}</h2>
+      <p class="dialog-lead">${escapeHtml(t('update.errorLead'))}</p>
+      <div class="dialog-actions">
+        <button class="dialog-btn" id="update-later" type="button">${escapeHtml(t('common.close'))}</button>
+        <button class="dialog-btn dialog-btn-primary" id="update-download" type="button">${escapeHtml(t('update.retry'))}</button>
+      </div>`;
+  }
+  return '';
+}
+
+function renderUpdateDialog() {
+  if (!refs.updateContent || !refs.updateDialog) return;
+  const markup = updateDialogMarkup(updateStatus || {});
+  if (!markup) {
+    closeModal(refs.updateDialog);
+    return;
+  }
+  refs.updateContent.innerHTML = markup;
+  refreshIcons(refs.updateContent);
+  openModal(refs.updateDialog);
+}
+
+function applyUpdateStatus(status, { quiet = false } = {}) {
+  const previous = updateStatus && updateStatus.state;
+  updateStatus = status;
+  const state = status.state;
+  const version = status.version || APP_VERSION;
+  if (state === 'available') {
+    if (updateManualCheck) updateDismissedVersion = null;
+    if (updateManualCheck || updateDismissedVersion !== version || (refs.updateDialog && refs.updateDialog.open)) {
+      renderUpdateDialog();
+    }
+  } else if (state === 'downloading' || state === 'restarting') {
+    renderUpdateDialog();
+  } else if (state === 'downloaded') {
+    updateDismissedVersion = null;
+    if (previous !== 'downloaded') {
+      renderUpdateDialog();
+      if (!quiet) toast(t('toast.updateReady', { version }), 'success', 'Download');
+    } else if (refs.updateDialog && refs.updateDialog.open) {
+      renderUpdateDialog();
+    }
+  } else if (state === 'error') {
+    if (refs.updateDialog && refs.updateDialog.open && previous === 'downloading') {
+      renderUpdateDialog();
+    } else {
+      closeModal(refs.updateDialog);
+      if (updateManualCheck && !quiet) toast(t('toast.updateError'), 'warn', 'TriangleAlert');
+    }
+  } else if (state === 'not-available') {
+    closeModal(refs.updateDialog);
+    if (updateManualCheck && !quiet) toast(t('toast.updateNone'));
+  }
+  if (state !== 'checking' && state !== 'downloading') updateManualCheck = false;
+  refreshSettingsUpdateSection();
+}
+
+function requestUpdateDownload() {
+  const api = updaterApi();
+  if (!api || typeof api.download !== 'function') return;
+  if (updateStatus && updateStatus.state === 'downloading') return;
+  if (refs.settingsDialog && refs.settingsDialog.open) closeModal(refs.settingsDialog);
+  updateStatus = { state: 'downloading', version: (updateStatus && updateStatus.version) || null, percent: 0 };
+  renderUpdateDialog();
+  api.download();
+}
+
+function requestUpdateInstall() {
+  const api = updaterApi();
+  if (!api) return;
+  if (refs.settingsDialog && refs.settingsDialog.open) closeModal(refs.settingsDialog);
+  updateStatus = { state: 'restarting', version: (updateStatus && updateStatus.version) || APP_VERSION };
+  renderUpdateDialog();
+  api.install();
 }
 
 function checkUpdatesFromMenu() {
@@ -3549,6 +3685,7 @@ function checkUpdatesFromMenu() {
     return;
   }
   updateManualCheck = true;
+  updateDismissedVersion = null;
   updateStatus = { state: 'checking' };
   toast(t('settings.updateChecking'));
   api.check();
@@ -3560,25 +3697,16 @@ function setUpdater() {
   updateWired = true;
   api.onStatus((status) => {
     if (!status || typeof status !== 'object') return;
-    const previous = updateStatus && updateStatus.state;
-    updateStatus = status;
-    if (status.state === 'downloaded' && previous !== 'downloaded') {
-      toast(t('toast.updateReady', { version: status.version || APP_VERSION }), 'success', 'Download');
-    } else if (status.state === 'available' && previous !== 'available') {
-      toast(t('toast.updateAvailable', { version: status.version || '' }));
-    } else if (status.state === 'not-available' && updateManualCheck) {
-      toast(t('toast.updateNone'));
-    } else if (status.state === 'error' && updateManualCheck) {
-      toast(t('toast.updateError'));
-    }
-    if (status.state !== 'checking' && status.state !== 'downloading') updateManualCheck = false;
-    if (refs.settingsDialog && refs.settingsDialog.open && refs.settingsContent) {
-      const statusEl = refs.settingsContent.querySelector('#settings-update-status');
-      const actionsEl = refs.settingsContent.querySelector('#settings-update-actions');
-      if (statusEl) statusEl.textContent = updateStatusText();
-      if (actionsEl) actionsEl.innerHTML = updateActionsMarkup();
-    }
+    applyUpdateStatus(status);
   });
+  if (typeof api.state === 'function') {
+    api.state()
+      .then((status) => {
+        if (!status || typeof status !== 'object') return;
+        if (status.state && status.state !== 'idle') applyUpdateStatus(status, { quiet: true });
+      })
+      .catch(() => {});
+  }
 }
 
 function persistSettings() {
@@ -3951,6 +4079,34 @@ function bindEvents() {
   });
 
   if (refs.bookClose) refs.bookClose.addEventListener('click', () => closeModal(refs.bookDialog));
+  if (refs.updateContent) {
+    refs.updateContent.addEventListener('click', (event) => {
+      if (event.target.closest('#update-download')) {
+        requestUpdateDownload();
+        return;
+      }
+      if (event.target.closest('#update-restart')) {
+        requestUpdateInstall();
+        return;
+      }
+      if (event.target.closest('#update-later')) {
+        if (updateStatus && updateStatus.state === 'available') {
+          updateDismissedVersion = updateStatus.version || APP_VERSION;
+        }
+        closeModal(refs.updateDialog);
+      }
+    });
+  }
+  if (refs.updateDialog) {
+    refs.updateDialog.addEventListener('cancel', (event) => {
+      const state = updateStatus && updateStatus.state;
+      if (state === 'downloading' || state === 'restarting') {
+        event.preventDefault();
+        return;
+      }
+      if (state === 'available') updateDismissedVersion = updateStatus.version || APP_VERSION;
+    });
+  }
   if (refs.bookDialog) {
     refs.bookDialog.addEventListener('click', (event) => {
       if (event.target === refs.bookDialog) closeModal(refs.bookDialog);
@@ -4032,14 +4188,18 @@ function bindEvents() {
         const updater = updaterApi();
         if (!updater) return;
         updateManualCheck = true;
+        updateDismissedVersion = null;
         updateStatus = { state: 'checking' };
-        renderSettingsDialog();
+        refreshSettingsUpdateSection();
         updater.check();
         return;
       }
+      if (event.target.closest('#settings-update-download')) {
+        requestUpdateDownload();
+        return;
+      }
       if (event.target.closest('#settings-update-install')) {
-        const updater = updaterApi();
-        if (updater) updater.install();
+        requestUpdateInstall();
         return;
       }
       if (event.target.closest('#settings-done')) closeModal(refs.settingsDialog);

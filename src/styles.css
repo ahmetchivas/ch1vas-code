@@ -1973,6 +1973,32 @@ body.is-resizing iframe {
   width: min(380px, calc(100vw - 24px));
 }
 
+/* In-app update window: ask, download, then restart. */
+.update-dialog {
+  width: min(400px, calc(100vw - 24px));
+}
+
+.update-progress {
+  height: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-alt);
+  overflow: hidden;
+}
+
+.update-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.update-percent {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
 .field-label {
   display: block;
   margin: 14px 0 5px;

@@ -8,7 +8,9 @@ contextBridge.exposeInMainWorld('ch1vasDesktop', {
 });
 
 contextBridge.exposeInMainWorld('ch1vasUpdater', {
+  state: () => ipcRenderer.invoke('ch1vas:update-state'),
   check: () => ipcRenderer.invoke('ch1vas:update-check'),
+  download: () => ipcRenderer.invoke('ch1vas:update-download'),
   install: () => ipcRenderer.invoke('ch1vas:update-install'),
   onStatus: (callback) => {
     if (typeof callback !== 'function') return () => {};

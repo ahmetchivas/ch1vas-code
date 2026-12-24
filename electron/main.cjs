@@ -116,6 +116,8 @@ function registerProjectHandlers() {
 
 let updateStatus = { state: 'idle' };
 let pendingUpdateVersion = null;
+let updateCheckPending = false;
+let updateDownloadPending = false;
 
 function sendUpdateStatus(status) {
   updateStatus = status;
@@ -125,39 +127,64 @@ function sendUpdateStatus(status) {
 }
 
 function registerUpdateHandlers() {
+  ipcMain.handle('ch1vas:update-state', () => updateStatus);
+
   ipcMain.handle('ch1vas:update-check', async () => {
     if (!app.isPackaged) {
       const status = { state: 'not-available', version: app.getVersion(), dev: true };
       sendUpdateStatus(status);
       return status;
     }
+    if (updateCheckPending) return updateStatus;
+    updateCheckPending = true;
     try {
       await autoUpdater.checkForUpdates();
     } catch (error) {
       sendUpdateStatus({ state: 'error', message: String((error && error.message) || error) });
+    } finally {
+      updateCheckPending = false;
     }
     return updateStatus;
   });
 
+  // The user starts the download from the in-app update window.
+  ipcMain.handle('ch1vas:update-download', async () => {
+    if (!app.isPackaged) return updateStatus;
+    if (updateDownloadPending || !pendingUpdateVersion) return updateStatus;
+    updateDownloadPending = true;
+    try {
+      await autoUpdater.downloadUpdate();
+    } catch (error) {
+      sendUpdateStatus({ state: 'error', message: String((error && error.message) || error) });
+    } finally {
+      updateDownloadPending = false;
+    }
+    return updateStatus;
+  });
+
+  // Silent install: the installer runs with /S and starts the new app again.
   ipcMain.handle('ch1vas:update-install', () => {
     if (!app.isPackaged) return false;
-    setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    setImmediate(() => autoUpdater.quitAndInstall(true, true));
     return true;
   });
 
   if (!app.isPackaged) return;
 
-  autoUpdater.autoDownload = true;
+  autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoRunAppAfterInstall = true;
 
   autoUpdater.on('checking-for-update', () => {
     sendUpdateStatus({ state: 'checking', version: app.getVersion() });
   });
   autoUpdater.on('update-available', (info) => {
     pendingUpdateVersion = (info && info.version) || null;
+    updateDownloadPending = false;
     sendUpdateStatus({ state: 'available', version: pendingUpdateVersion });
   });
   autoUpdater.on('update-not-available', (info) => {
+    pendingUpdateVersion = null;
     sendUpdateStatus({ state: 'not-available', version: (info && info.version) || app.getVersion() });
   });
   autoUpdater.on('download-progress', (progress) => {
@@ -175,12 +202,19 @@ function registerUpdateHandlers() {
     sendUpdateStatus({ state: 'error', message: String((error && error.message) || error) });
   });
 
-  // Check once at startup; the renderer can ask again from Settings.
+  // Check once at startup so the welcome screen can offer the update.
   setTimeout(() => {
-    autoUpdater.checkForUpdates().catch((error) => {
-      sendUpdateStatus({ state: 'error', message: String((error && error.message) || error) });
-    });
-  }, 4000);
+    if (updateCheckPending) return;
+    updateCheckPending = true;
+    autoUpdater
+      .checkForUpdates()
+      .catch((error) => {
+        sendUpdateStatus({ state: 'error', message: String((error && error.message) || error) });
+      })
+      .finally(() => {
+        updateCheckPending = false;
+      });
+  }, 3000);
 }
 
 app.whenReady().then(() => {

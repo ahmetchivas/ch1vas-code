@@ -2,10 +2,11 @@ Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 
 !define PROJECT_DIR "${__FILEDIR__}/.."
 !define APP_NAME "Ch1vas Code"
-!define APP_VERSION "1.9.0"
+!define APP_VERSION "1.10.0"
 !define APP_PUBLISHER "Ch1vas"
 !define APP_EXE "Ch1vas Code.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ch1vasCode"
@@ -23,7 +24,11 @@ BrandingText "${APP_NAME} ${APP_VERSION}"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 
-VIProductVersion "1.9.0.0"
+; Set by the in-app updater: --updated (silent update), --force-run (start app again).
+Var UpdateMode
+Var ForceRun
+
+VIProductVersion "1.10.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1033 "FileVersion" "${APP_VERSION}"
@@ -58,14 +63,49 @@ SetCompressorDictSize 32
 !insertmacro MUI_LANGUAGE "Turkish"
 
 Function .onInit
+  StrCpy $UpdateMode "0"
+  StrCpy $ForceRun "0"
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "--updated" $R1
+  ${IfNot} ${Errors}
+    StrCpy $UpdateMode "1"
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $R0 "--force-run" $R1
+  ${IfNot} ${Errors}
+    StrCpy $ForceRun "1"
+  ${EndIf}
+  ; An update never shows installer pages, also when an older app calls it without /S.
+  ${If} $UpdateMode == "1"
+    SetSilent silent
+  ${EndIf}
   ${IfNot} ${RunningX64}
     MessageBox MB_OK|MB_ICONSTOP "Ch1vas Code 64 bit Windows gerektirir."
     Abort
   ${EndIf}
 FunctionEnd
 
+; Wait for the running app to close before its files are replaced.
+Function WaitForAppExit
+  StrCpy $R2 0
+  ${Do}
+    ClearErrors
+    FileOpen $R3 "$INSTDIR\${APP_EXE}" a
+    ${IfNot} ${Errors}
+      FileClose $R3
+      Return
+    ${EndIf}
+    Sleep 300
+    IntOp $R2 $R2 + 1
+  ${LoopUntil} $R2 >= 60
+FunctionEnd
+
 Section "Ch1vas Code" SecMain
   SectionIn RO
+  ${If} $UpdateMode == "1"
+    Call WaitForAppExit
+  ${EndIf}
   SetOutPath "$INSTDIR"
   File /r "${PROJECT_DIR}/installer/win-unpacked/*.*"
   File "/ONAME=icon.ico" "${PROJECT_DIR}/build/icon.ico"
@@ -88,6 +128,11 @@ Section "Ch1vas Code" SecMain
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" ${APP_SIZE_KB}
+
+  ; After a silent update, start the updated app again.
+  ${If} $ForceRun == "1"
+    Exec '"$INSTDIR\${APP_EXE}"'
+  ${EndIf}
 SectionEnd
 
 Function un.onInit
