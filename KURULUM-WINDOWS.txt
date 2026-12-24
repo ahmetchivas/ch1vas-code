@@ -1,0 +1,83 @@
+Ch1vas Code 1.8.0 - Windows Kurulumu
+=====================================
+
+1) Ch1vas-Code-Setup-1.8.0.exe dosyasina cift tiklayin.
+2) Windows "Windows protected your PC" uyarisi gosterirse:
+   More info (Daha fazla bilgi) > Run anyway (Yine de calistir) secin.
+   Kurulum dosyasi dijital imzali degildir; bu uyari normaldir.
+3) Kurulum sihirbazinda Ileri > klasoru secin > Kur'a tiklayin.
+   Yonetici izni gerekmez; uygulama kullanici klasorune kurulur.
+4) Kurulum bitince "Ch1vas Code uygulamasini simdi ac" isaretli kalirsa
+   uygulama hemen acilir.
+5) Masaustu ve Baslat menusunde "Ch1vas Code" kisayolu olusur.
+6) Kaldirmak icin: Ayarlar > Uygulamalar > Ch1vas Code > Kaldir
+   veya Baslat menusundeki "Ch1vas Code'u Kaldir" kisayolunu kullanin.
+
+Yenilikler (1.8.0):
+- Otomatik guncelleme eklendi. Uygulama acilista GitHub'daki surumleri
+  denetler. Yeni surum varsa Setup dosyasini kendisi indirir ve uygulama
+  kapaninca kurar. Ayarlar penceresinde "Guncellemeler" bolumu ve
+  "Guncellemeleri kontrol et" dugmesi vardir.
+- Surum kaynagi: github.com/ahmetchivas/ch1vas-code (Releases bolumu).
+
+Yenilikler (1.7.0):
+- Ust menude yeni "Kitap" sekmesi var: Web Tabanli Uygulama Gelistirme 11
+  ders kitabindaki 62 uygulamanin tamami tek tikla eklenir.
+  - HTML5: 16 uygulama (sayfa 47 - 93)
+  - CSS: 28 uygulama (sayfa 105 - 153)
+  - JavaScript: 18 uygulama (sayfa 170 - 198)
+  - Ekle > "Kitap uygulamalari..." komutu da ayni pencereyi acar.
+  - Her uygulama kitaptaki adiyla listelenir: "Sayfa 100 · 4. Uygulama"
+    gibi sayfa ve uygulama numarasi yazar.
+  - Ustteki sekmelerle HTML5 / CSS / JavaScript suzulur; arama kutusuna
+    sayfa, numara veya baslik yazilabilir.
+  - "Ekle" dugmesine basinca uygulama yeni bir HTML sayfasi olarak projeye
+    eklenir (ornek: sayfa-136-uygulama-20.html), acilir ve onizlemede calisir.
+    Sayfa kitaptaki HTML, CSS ve JavaScript kodlarini birlikte icerir.
+  - Kitapta resim ismiyle verilen yerlerde ornek gorsel (picsum.photos)
+    kullanilir; internet gerekir. Kitaptaki meb.ai video/ses adresleri
+    aynen korunmustur.
+
+Yenilikler (1.6.0):
+- Kendi klavye sesinizi kullanabilirsiniz: Ayarlar > Klavye sesleri >
+  "Ozel" secenegini secin veya "Ses dosyasi sec..." dugmesine basin.
+  MP3, WAV, OGG, M4A gibi bir ses dosyasi secin (en fazla 10 MB).
+  Uygulama dosyanin bir kopyasini saklar; her tusta bu ses calar.
+  Ses dosyasini istediginiz zaman "Ses dosyasini degistir..." ile
+  degistirebilir veya "Sesi kaldir" ile kaldirabilirsiniz. Ayarlar
+  otomatik hatirlanir.
+
+Yenilikler (1.5.0):
+- Uygulama her acilista Dreamweaver tarzindaki karsilama ekraniyla baslar:
+  - Sol bolum: Giris / Bilgi, Hizli Baslatma, Baslangic Sablonlari,
+    Yeni Olustur... ve Ac... dugmeleri.
+  - Orta bolum: karsilama yazisi, cizim ve "Haydi bir web sitesi olusturalim"
+    basligi ile Yeni Olustur... dugmesi.
+  - Yeni Olustur... veya Baslangic Sablonlari: sablon secip yeni proje baslatir.
+  - Hizli Baslatma: bos index.html ve style.css ile yeni proje baslatir.
+  - Ac...: kurulu uygulamada proje klasorunu secmenizi saglar ve icindeki
+    .html/.css/.js dosyalarini acar. Tarayici surumunde son projeye devam eder.
+- Dosya menusunde "Proje ac..." (Ctrl+O) komutu eklendi. Bu komut her zaman
+  proje klasoru secip acmanizi saglar.
+- Klavye sesi artik uygulamadaki her tus basiminda calar: Backspace, Delete,
+  Tab, Enter, yon tuslari, bosluk ve diger tum tuslar dahil.
+- index.html ve style.css dahil tum dosyalar silinebilir. "Ana dosya
+  silinemez" korumasi kaldirildi. Onay penceresinden sonra dosya silinir.
+  Gerekirse Yeni dosya dugmesiyle yeniden olusturabilirsiniz.
+- Ayarlar (sag ustteki disli veya Ctrl+,): 7 tema ve 11 klavye sesi.
+  Tema ve ses ayarlari otomatik hatirlanir.
+
+Onceki yenilikler:
+- 1.4.0: Projeyi secilen klasore kaydetme; Dreamweaver tarzi Tab ile etiket
+  tamamlama (<a + Tab = <a></a>); 7 tema; 11 klavye sesi.
+- 1.3.0: Ilk acilista bos sayfa ve bos style.css; EN / TR arayuz dili.
+
+Notlar:
+- Node.js, npm, tarayici veya internet kurulumu GEREKMEZ.
+  Uygulama bagimsiz bir Windows masaustu uygulamasi olarak calisir.
+- Projeler otomatik olarak uygulamanin yerel verisinde saklanir.
+- Sablonlardaki, Insert > Image blogundaki ve kitap uygulamalarindaki ornek
+  gorseller (picsum.photos) icin internet gerekir.
+- Windows 10 / 11 (64-bit) gereklidir.
+- Disa aktarma (Export) dosyalari Bilgisayar > Indirilenler klasorune
+  kaydedilir.

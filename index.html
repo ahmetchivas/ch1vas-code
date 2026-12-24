@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-theme-type="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Ch1vas Code</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      try {
+        var t = localStorage.getItem('ch1vas-theme');
+        var themes = ['dark', 'light', 'midnight', 'forest', 'ocean', 'sepia', 'sunset'];
+        if (themes.indexOf(t) === -1) t = 'dark';
+        document.documentElement.dataset.theme = t;
+        document.documentElement.dataset.themeType = (t === 'light' || t === 'sepia') ? 'light' : 'dark';
+        var l = localStorage.getItem('ch1vas-lang');
+        if (l !== 'en' && l !== 'tr') l = (navigator.language || '').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en';
+        document.documentElement.lang = l;
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <div class="app-shell is-welcome">
+        <!-- Top menu bar -->
+        <header class="menubar">
+          <div class="brand" aria-label="Ch1vas Code">
+            <svg class="brand-mark" viewBox="0 0 18 18" aria-hidden="true">
+              <rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" />
+              <path d="M7.2 5.4 4.2 9l3 3.6M10.8 5.4 13.8 9l-3 3.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
+            </svg>
+            <span class="brand-name">Ch1vas Code</span>
+          </div>
+
+          <nav class="menus" id="menubar" aria-label="Application menu" data-i18n-aria-label="menu.applicationAria">
+            <div class="menu" data-menu="file">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.file">File</button>
+              <div class="menu-dropdown" role="menu">
+                <button class="menu-item" type="button" role="menuitem" data-action="open-project"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.openProject">Open project…</span><span class="menu-shortcut">Ctrl O</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="new-page"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.newPage">New page / template…</span><span class="menu-shortcut"></span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="new-file"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.newFile">New file…</span><span class="menu-shortcut"></span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="save"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.save">Save project</span><span class="menu-shortcut">Ctrl S</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="save-as"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.saveAs">Save project to folder…</span><span class="menu-shortcut">Ctrl Shift S</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="export-project"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.export">Export project (HTML, CSS, JS)</span><span class="menu-shortcut"></span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="download-active"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.downloadActive">Download active file</span><span class="menu-shortcut"></span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="refresh"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.refreshPreview">Refresh preview</span><span class="menu-shortcut"></span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="edit">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.edit">Edit</button>
+              <div class="menu-dropdown" role="menu">
+                <button class="menu-item" type="button" role="menuitem" data-action="undo"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.undo">Undo</span><span class="menu-shortcut">Ctrl Z</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="redo"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.redo">Redo</span><span class="menu-shortcut">Ctrl Shift Z</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="find"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.find">Find in file</span><span class="menu-shortcut">Ctrl F</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="find-replace"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.findReplace">Find and replace…</span><span class="menu-shortcut">Ctrl H</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="select-all"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.selectAll">Select all</span><span class="menu-shortcut">Ctrl A</span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="view">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.view">View</button>
+              <div class="menu-dropdown" role="menu">
+                <button class="menu-item" type="button" role="menuitemradio" data-action="set-mode" data-mode="code"><span class="menu-check">✓</span><span class="menu-label" data-i18n="menu.viewCode">Code</span><span class="menu-shortcut">Ctrl 1</span></button>
+                <button class="menu-item" type="button" role="menuitemradio" data-action="set-mode" data-mode="split"><span class="menu-check">✓</span><span class="menu-label" data-i18n="menu.viewSplit">Split</span><span class="menu-shortcut">Ctrl 2</span></button>
+                <button class="menu-item" type="button" role="menuitemradio" data-action="set-mode" data-mode="live"><span class="menu-check">✓</span><span class="menu-label" data-i18n="menu.viewLive">Live</span><span class="menu-shortcut">Ctrl 3</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitemcheckbox" data-action="toggle-panels"><span class="menu-check">✓</span><span class="menu-label" data-i18n="menu.panels">Panels</span><span class="menu-shortcut">Ctrl B</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="toggle-theme"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.toggleTheme">Toggle light / dark theme</span><span class="menu-shortcut"></span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="insert">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.insert">Insert</button>
+              <div class="menu-dropdown" role="menu">
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="div" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.div">Div</span><span class="menu-shortcut">div</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="heading" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.heading">Heading</span><span class="menu-shortcut">h2</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="paragraph" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.paragraph">Paragraph</span><span class="menu-shortcut">p</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="button" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.button">Button</span><span class="menu-shortcut">a</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="link" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.link">Link</span><span class="menu-shortcut">a</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="image" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.image">Image</span><span class="menu-shortcut">img</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="form" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.form">Form / Input</span><span class="menu-shortcut">form</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="card" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.card">Section / Card</span><span class="menu-shortcut">section</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="divider" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.divider">Divider</span><span class="menu-shortcut">hr</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="insert" data-snippet="comment" data-requires-html><span class="menu-check"></span><span class="menu-label" data-i18n="block.comment">Comment</span><span class="menu-shortcut"></span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="book-apps"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.bookAll">Book applications…</span><span class="menu-shortcut"></span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="modify">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.modify">Modify</button>
+              <div class="menu-dropdown" role="menu">
+                <button class="menu-item" type="button" role="menuitem" data-action="toggle-comment"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.toggleComment">Toggle line comment</span><span class="menu-shortcut">Ctrl /</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="copy-line"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.duplicateLine">Duplicate line</span><span class="menu-shortcut"></span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="move-line-up"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.moveLineUp">Move line up</span><span class="menu-shortcut">Alt ↑</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="move-line-down"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.moveLineDown">Move line down</span><span class="menu-shortcut">Alt ↓</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="indent-more"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.indent">Indent</span><span class="menu-shortcut">Tab</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="indent-less"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.outdent">Outdent</span><span class="menu-shortcut">Shift Tab</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="duplicate-element"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.duplicateElement">Duplicate selected element</span><span class="menu-shortcut">Ctrl D</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="delete-element"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.deleteElement">Delete selected element</span><span class="menu-shortcut">Delete</span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="site">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.site">Site</button>
+              <div class="menu-dropdown" role="menu">
+                <button class="menu-item" type="button" role="menuitem" data-action="project-overview"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.projectOverview">Project overview</span><span class="menu-shortcut"></span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="window">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.window">Window</button>
+              <div class="menu-dropdown" role="menu">
+                <button class="menu-item" type="button" role="menuitemcheckbox" data-action="toggle-panels"><span class="menu-check">✓</span><span class="menu-label" data-i18n="menu.panels">Panels</span><span class="menu-shortcut">Ctrl B</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="reset-layout"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.resetView">Reset view</span><span class="menu-shortcut"></span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="open-settings"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.openSettings">Settings…</span><span class="menu-shortcut">Ctrl ,</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="toggle-theme"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.toggleTheme">Toggle light / dark theme</span><span class="menu-shortcut"></span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="book">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.book">Book</button>
+              <div class="menu-dropdown menu-dropdown-right" role="menu">
+                <button class="menu-item" type="button" role="menuitem" data-action="book-apps"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.bookAll">Book applications…</span><span class="menu-shortcut"></span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="book-apps" data-book-unit="html"><span class="menu-check"></span><span class="menu-label" data-i18n="book.unit.html">HTML5</span><span class="menu-shortcut"></span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="book-apps" data-book-unit="css"><span class="menu-check"></span><span class="menu-label" data-i18n="book.unit.css">CSS</span><span class="menu-shortcut"></span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="book-apps" data-book-unit="js"><span class="menu-check"></span><span class="menu-label" data-i18n="book.unit.js">JavaScript</span><span class="menu-shortcut"></span></button>
+              </div>
+            </div>
+
+            <div class="menu" data-menu="help">
+              <button class="menu-trigger" type="button" aria-haspopup="true" aria-expanded="false" data-i18n="menu.help">Help</button>
+              <div class="menu-dropdown menu-dropdown-right" role="menu">
+                <button class="menu-item" type="button" role="menuitem" data-action="shortcuts"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.shortcuts">Keyboard shortcuts</span><span class="menu-shortcut">?</span></button>
+                <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="about"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.about">About Ch1vas Code</span><span class="menu-shortcut"></span></button>
+              </div>
+            </div>
+          </nav>
+
+          <div class="menubar-right">
+            <span class="project-name" title="Open project" data-i18n-title="project.openTitle">ch1vas-project</span>
+            <div class="lang-switch" id="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="lang.aria" data-i18n-title="lang.aria" title="Language">
+              <button class="lang-btn" type="button" data-lang="en" aria-pressed="false" title="English">EN</button>
+              <button class="lang-btn" type="button" data-lang="tr" aria-pressed="false" title="Türkçe">TR</button>
+            </div>
+            <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+              <i data-lucide="sun" class="theme-icon theme-icon-sun"></i>
+              <i data-lucide="moon" class="theme-icon theme-icon-moon"></i>
+            </button>
+            <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings" title="Settings" data-i18n-aria-label="settings.buttonTitle" data-i18n-title="settings.buttonTitle">
+              <i data-lucide="settings"></i>
+            </button>
+          </div>
+        </header>
+
+        <!-- Welcome screen (shown on every launch) -->
+        <section class="welcome-screen" id="welcome-screen" aria-labelledby="welcome-title">
+          <aside class="welcome-side">
+            <div class="welcome-brand" aria-label="Ch1vas Code">
+              <span class="welcome-logo" aria-hidden="true">C1</span>
+            </div>
+            <nav class="welcome-nav" aria-label="Welcome">
+              <button class="welcome-tab is-active" type="button" data-welcome-tab="home" aria-pressed="true" data-i18n="welcome.home">Home</button>
+              <button class="welcome-tab" type="button" data-welcome-tab="info" aria-pressed="false" data-i18n="welcome.info">Info</button>
+            </nav>
+            <p class="welcome-section" data-i18n="welcome.yourWork">YOUR WORK</p>
+            <button class="welcome-link" type="button" data-welcome-action="quick-start" data-i18n="welcome.quickStart">Quick start</button>
+            <button class="welcome-link" type="button" data-welcome-action="templates" data-i18n="welcome.templates">Starter templates</button>
+            <div class="welcome-side-actions">
+              <button class="welcome-btn welcome-btn-primary" type="button" data-welcome-action="templates" data-i18n="welcome.create">New create…</button>
+              <button class="welcome-btn" type="button" data-welcome-action="open" data-i18n="welcome.open">Open…</button>
+            </div>
+          </aside>
+          <div class="welcome-main">
+            <div class="welcome-panel" data-welcome-panel="home">
+              <h1 class="welcome-title" id="welcome-title" data-i18n="welcome.welcomeTitle">Welcome to Ch1vas Code.</h1>
+              <div class="welcome-card">
+                <svg class="welcome-art" viewBox="0 0 440 190" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="150" y="42" width="150" height="104" />
+                  <path d="M150 60h150" />
+                  <circle cx="161" cy="51" r="2" />
+                  <circle cx="169" cy="51" r="2" />
+                  <circle cx="177" cy="51" r="2" />
+                  <path d="M196 84l-14 15 14 15M236 84l14 15-14 15M221 80l-10 38" />
+                  <rect x="40" y="84" width="70" height="52" />
+                  <circle cx="58" cy="99" r="5" />
+                  <path d="M40 124l18-16 12 11 10-8 30 25" />
+                  <path d="M74 152l30-50 10 6-30 50z" />
+                  <path d="M87 127l5 3M92 119l5 3M97 111l5 3M102 103l5 3" />
+                  <circle cx="352" cy="62" r="30" />
+                  <ellipse cx="352" cy="62" rx="13" ry="30" />
+                  <path d="M322 62h60M327 46h50M327 78h50" />
+                  <path d="M250 118l6 34 9-12 12 9 4-5-12-9 12-5z" />
+                  <rect x="330" y="128" width="26" height="18" />
+                  <rect x="366" y="128" width="26" height="18" />
+                  <rect x="348" y="160" width="26" height="18" />
+                  <path d="M343 146v6h-4M352 152h22M359 160v-14h9" />
+                  <path d="M120 62c22-22 58-30 92-24" />
+                  <path d="M205 32l7 6-8 5" />
+                  <path d="M392 84c14 18 14 42-2 58" />
+                  <path d="M382 134l8 9 6-10" />
+                </svg>
+                <p class="welcome-hero-title" data-i18n="welcome.heroTitle">Let's build a website</p>
+                <p class="welcome-hero-lead" data-i18n="welcome.heroLead">Start a new project or open a saved one.</p>
+                <button class="welcome-btn welcome-btn-primary welcome-btn-lg" type="button" data-welcome-action="templates" data-i18n="welcome.create">New create…</button>
+              </div>
+            </div>
+            <div class="welcome-panel" data-welcome-panel="info" hidden>
+              <h1 class="welcome-title" data-i18n="welcome.infoTitle">About Ch1vas Code</h1>
+              <div class="welcome-card welcome-info-card">
+                <p class="welcome-info-version" id="welcome-version">Version 1.5.0</p>
+                <p class="welcome-info-lead" data-i18n="welcome.infoLead"></p>
+                <ul class="welcome-info-list">
+                  <li data-i18n="welcome.info1"></li>
+                  <li data-i18n="welcome.info2"></li>
+                  <li data-i18n="welcome.info3"></li>
+                  <li data-i18n="welcome.info4"></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- View toolbar -->
+        <div class="toolbar">
+          <div class="view-switch" id="mode-switch" role="group" aria-label="View mode" data-i18n-aria-label="view.aria">
+            <button class="view-btn" type="button" data-mode="code" aria-pressed="false" title="Code only (Ctrl+1)" data-i18n="menu.viewCode" data-i18n-title="view.codeTitle">Code</button>
+            <button class="view-btn is-active" type="button" data-mode="split" aria-pressed="true" title="Code + live preview (Ctrl+2)" data-i18n="menu.viewSplit" data-i18n-title="view.splitTitle">Split</button>
+            <button class="view-btn" type="button" data-mode="live" aria-pressed="false" title="Live preview only (Ctrl+3)" data-i18n="menu.viewLive" data-i18n-title="view.liveTitle">Live</button>
+          </div>
+          <div class="toolbar-spacer"></div>
+          <div class="toolbar-actions">
+            <div class="save-state" id="save-state" title="Changes save automatically in this browser" data-i18n-title="toolbar.saveStateTitle">
+              <span class="dot"></span>
+              <span id="save-state-text" data-i18n="toolbar.saved">Saved</span>
+            </div>
+            <button class="tool-btn tool-btn-icon" id="panel-toggle" type="button" aria-pressed="true" title="Toggle panels (Ctrl+B)" aria-label="Toggle Files, DOM and CSS panels" data-i18n-title="toolbar.panelsTitle" data-i18n-aria-label="toolbar.panelsAria">
+              <i data-lucide="panel-right"></i><span class="tool-label" data-i18n="toolbar.panels">Panels</span>
+            </button>
+            <button class="tool-btn tool-btn-icon" id="refresh-preview" type="button" title="Refresh preview" aria-label="Refresh preview" data-i18n-title="toolbar.refreshTitle" data-i18n-aria-label="toolbar.refreshAria">
+              <i data-lucide="refresh-cw"></i><span class="tool-label" data-i18n="toolbar.refresh">Refresh</span>
+            </button>
+            <button class="tool-btn tool-btn-icon" id="export-project" type="button" title="Export HTML, CSS and JS files" aria-label="Export project files" data-i18n-title="toolbar.exportTitle" data-i18n-aria-label="toolbar.exportAria">
+              <i data-lucide="download"></i><span class="tool-label" data-i18n="toolbar.export">Export</span>
+            </button>
+            <button class="tool-btn tool-btn-primary" id="save-project" type="button" title="Save project (Ctrl+S)" aria-label="Save project" data-i18n-title="toolbar.saveTitle" data-i18n-aria-label="toolbar.saveAria">
+              <i data-lucide="save"></i><span data-i18n="toolbar.save">Save</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Center stage + right panels -->
+        <div class="workspace" id="workspace" data-mode="split">
+          <section class="stage" aria-label="Editor and live preview" data-i18n-aria-label="stage.aria">
+            <div class="stage-body" id="stage-body" style="--split: 50">
+              <section class="code-pane" id="code-pane" aria-label="Code editor" data-i18n-aria-label="codePane.aria">
+                <div class="tabbar" id="tabbar" role="tablist" aria-label="Open files" data-i18n-aria-label="tabbar.aria"></div>
+                <div class="editor-wrap">
+                  <div id="editor"></div>
+                </div>
+              </section>
+
+              <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize code and preview panes" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize · double-click to reset" data-i18n-aria-label="splitter.aria" data-i18n-title="splitter.title">
+                <span class="splitter-line"></span>
+              </div>
+
+              <section class="preview-pane" id="preview-pane" aria-label="Live preview" data-i18n-aria-label="previewPane.aria">
+                <div class="preview-device-bar" id="preview-device-bar" role="toolbar" aria-label="Preview size" data-i18n-aria-label="preview.deviceBarAria">
+                  <div class="device-presets" id="device-presets" role="group" aria-label="Preview width presets" data-i18n-aria-label="preview.presetsAria">
+                    <button class="device-btn is-active" type="button" data-device="desktop" aria-pressed="true" title="Desktop — full width" data-i18n="device.desktop" data-i18n-title="device.desktopTitle">Desktop</button>
+                    <button class="device-btn" type="button" data-device="laptop" aria-pressed="false" title="Laptop — 1280 px" data-i18n="device.laptop" data-i18n-title="device.laptopTitle">Laptop</button>
+                    <button class="device-btn" type="button" data-device="tablet" aria-pressed="false" title="Tablet — 768 px" data-i18n="device.tablet" data-i18n-title="device.tabletTitle">Tablet</button>
+                    <button class="device-btn" type="button" data-device="mobile" aria-pressed="false" title="Mobile — 375 px" data-i18n="device.mobile" data-i18n-title="device.mobileTitle">Mobile</button>
+                  </div>
+                  <label class="device-custom" for="preview-width-input" title="Custom width in pixels (240–2560)" data-i18n-title="device.customTitle">
+                    <input class="device-input" id="preview-width-input" type="text" inputmode="numeric" autocomplete="off" placeholder="Custom" aria-label="Custom preview width in pixels" data-i18n-placeholder="device.customPlaceholder" data-i18n-aria-label="device.customAria">
+                    <span class="device-unit">px</span>
+                  </label>
+                </div>
+                <div class="preview-canvas" id="preview-canvas">
+                  <iframe id="preview-frame" title="Live preview of index.html"></iframe>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <aside class="sidebar" id="sidebar" aria-label="Files, DOM and CSS panels" data-i18n-aria-label="panel.sidebarAria">
+            <section class="panel files-panel" aria-label="Files" data-i18n-aria-label="panel.filesAria">
+              <div class="panel-head">
+                <span class="panel-title" data-i18n="panel.files">Files</span>
+                <span class="panel-meta" id="files-meta">2 files</span>
+                <span class="panel-actions">
+                  <button class="panel-icon-btn" id="new-file-btn" type="button" title="New file" aria-label="New file" data-i18n-title="files.newTitle" data-i18n-aria-label="files.newAria"><i data-lucide="plus"></i></button>
+                  <button class="panel-icon-btn" id="delete-file-btn" type="button" title="Delete active file" aria-label="Delete active file" data-i18n-title="files.deleteTitle" data-i18n-aria-label="files.deleteAria"><i data-lucide="trash-2"></i></button>
+                </span>
+              </div>
+              <div class="file-list" id="file-list" role="listbox" aria-label="Project files" data-i18n-aria-label="panel.fileListAria"></div>
+            </section>
+
+            <section class="panel dom-panel" aria-label="DOM" data-i18n-aria-label="panel.domAria">
+              <div class="panel-head">
+                <span class="panel-title">DOM</span>
+                <span class="panel-meta" id="dom-count">0</span>
+              </div>
+              <div class="dom-tree" id="dom-tree" role="tree" aria-label="Document object model" data-i18n-aria-label="panel.domTreeAria"></div>
+            </section>
+
+            <section class="panel css-panel" aria-label="CSS" data-i18n-aria-label="panel.cssAria">
+              <div class="panel-head">
+                <span class="panel-title">CSS</span>
+                <span class="panel-meta" id="css-target">—</span>
+                <span class="panel-count" id="css-count">0</span>
+              </div>
+              <div class="css-rules" id="css-rules"></div>
+            </section>
+          </aside>
+        </div>
+
+        <!-- Properties strip -->
+        <section class="properties" aria-label="Properties" data-i18n-aria-label="panel.propertiesAria">
+          <div class="properties-head">
+            <span class="panel-title" data-i18n="panel.properties">Properties</span>
+            <span class="props-tag" id="props-tag-label">—</span>
+            <span class="props-hint" data-i18n="props.hint">Edits write to HTML</span>
+            <button class="text-btn" id="duplicate-element" type="button" title="Duplicate selected element" data-i18n-title="props.duplicateTitle" disabled>
+              <i data-lucide="copy"></i><span data-i18n="props.duplicate">Duplicate</span>
+            </button>
+            <button class="text-btn" id="delete-element" type="button" title="Delete selected element" data-i18n-title="props.deleteTitle" disabled>
+              <i data-lucide="trash-2"></i><span data-i18n="props.delete">Delete</span>
+            </button>
+            <button class="text-btn" id="copy-selector" type="button" title="Copy CSS selector" data-i18n-title="props.copySelectorTitle">
+              <i data-lucide="copy"></i><span data-i18n="props.copySelector">Copy selector</span>
+            </button>
+          </div>
+          <div class="properties-body" id="properties-body"></div>
+        </section>
+
+        <!-- Status bar with tag path -->
+        <footer class="statusbar">
+          <div class="status-path" id="status-path" aria-label="Selected element path" data-i18n-aria-label="status.pathAria"></div>
+          <div class="status-right">
+            <span class="status-item" id="status-cursor">Ln 1, Col 1</span>
+            <span class="status-item hide-sm" data-i18n="status.spaces">Spaces: 2</span>
+            <span class="status-item hide-sm">UTF-8</span>
+            <span class="status-item hide-md" id="status-lang">HTML</span>
+            <span class="status-sync" id="status-sync"><span class="dot"></span><span id="status-sync-text" data-i18n="status.synced">Preview synced</span></span>
+          </div>
+        </footer>
+      </div>
+
+      <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+      <dialog id="info-dialog" class="info-dialog" aria-labelledby="dialog-title">
+        <div class="dialog-inner">
+          <button class="icon-btn dialog-close" id="dialog-close" type="button" aria-label="Close dialog" data-i18n-aria-label="dialog.closeAria"><i data-lucide="x"></i></button>
+          <div id="dialog-content"></div>
+        </div>
+      </dialog>
+
+      <dialog id="new-dialog" class="info-dialog new-dialog" aria-labelledby="new-dialog-title">
+        <div class="dialog-inner">
+          <button class="icon-btn dialog-close" id="new-dialog-close" type="button" aria-label="Close dialog" data-i18n-aria-label="dialog.closeAria"><i data-lucide="x"></i></button>
+          <div class="dialog-kicker"><i data-lucide="folder-open"></i><span data-i18n="dialog.fileKicker">File</span></div>
+          <h2 class="dialog-title" id="new-dialog-title" data-i18n="newPage.title">New page</h2>
+          <p class="dialog-lead" data-i18n="newPage.lead">Choose a starting point. The page links to style.css and opens in the editor.</p>
+          <div class="template-list" id="template-list" role="radiogroup" aria-label="Page template" data-i18n-aria-label="newPage.templateAria"></div>
+          <label class="field-label" for="new-page-name" data-i18n="newPage.fileName">File name</label>
+          <input class="dialog-input" id="new-page-name" name="page-name" type="text" placeholder="page.html" data-i18n-placeholder="newPage.placeholder" autocomplete="off" spellcheck="false">
+          <p class="field-hint" data-i18n="newPage.hint">HTML files link to style.css. Template CSS is added once.</p>
+          <p class="field-error" id="new-page-error" role="alert"></p>
+          <div class="dialog-actions">
+            <button class="dialog-btn" id="new-dialog-cancel" type="button" data-i18n="common.cancel">Cancel</button>
+            <button class="dialog-btn dialog-btn-primary" id="new-dialog-create" type="button" data-i18n="newPage.create">Create page</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="file-dialog" class="info-dialog new-dialog" aria-labelledby="file-dialog-title">
+        <form class="dialog-inner" id="file-form" novalidate>
+          <button class="icon-btn dialog-close" id="file-dialog-close" type="button" aria-label="Close dialog" data-i18n-aria-label="dialog.closeAria"><i data-lucide="x"></i></button>
+          <div class="dialog-kicker"><i data-lucide="folder-open"></i><span data-i18n="dialog.fileKicker">File</span></div>
+          <h2 class="dialog-title" id="file-dialog-title" data-i18n="newFile.title">New file</h2>
+          <p class="dialog-lead" data-i18n="newFile.lead">Add an HTML, CSS or JS file to this project.</p>
+          <label class="field-label" for="new-file-name" data-i18n="newPage.fileName">File name</label>
+          <input class="dialog-input" id="new-file-name" name="file-name" type="text" placeholder="about.html" data-i18n-placeholder="newFile.placeholder" autocomplete="off" spellcheck="false">
+          <p class="field-hint" data-i18n="newFile.hint">Use .html, .css or .js. HTML files link to style.css.</p>
+          <p class="field-error" id="new-file-error" role="alert"></p>
+          <div class="dialog-actions">
+            <button class="dialog-btn" id="file-dialog-cancel" type="button" data-i18n="common.cancel">Cancel</button>
+            <button class="dialog-btn dialog-btn-primary" type="submit" data-i18n="newFile.create">Create file</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="find-dialog" class="info-dialog new-dialog find-dialog" aria-labelledby="find-dialog-title">
+        <div class="dialog-inner">
+          <button class="icon-btn dialog-close" id="find-dialog-close" type="button" aria-label="Close dialog" data-i18n-aria-label="dialog.closeAria"><i data-lucide="x"></i></button>
+          <div class="dialog-kicker"><i data-lucide="search"></i><span data-i18n="dialog.editKicker">Edit</span></div>
+          <h2 class="dialog-title" id="find-dialog-title" data-i18n="find.title">Find and replace</h2>
+          <p class="dialog-lead"><span data-i18n="find.lead">Search and replace text in</span> <span class="dialog-file" id="find-file-name">index.html</span>.</p>
+          <label class="field-label" for="find-query" data-i18n="find.find">Find</label>
+          <input class="dialog-input" id="find-query" type="text" autocomplete="off" spellcheck="false" placeholder="Text to find" data-i18n-placeholder="find.findPlaceholder">
+          <label class="field-label" for="replace-query" data-i18n="find.replaceWith">Replace with</label>
+          <input class="dialog-input" id="replace-query" type="text" autocomplete="off" spellcheck="false" placeholder="New text" data-i18n-placeholder="find.replacePlaceholder">
+          <label class="dialog-check"><input type="checkbox" id="find-match-case"> <span data-i18n="find.matchCase">Match case</span></label>
+          <p class="field-hint" id="find-status" role="status">Type a word to find.</p>
+          <div class="dialog-actions find-actions">
+            <button class="dialog-btn" id="find-next" type="button" data-i18n="find.findNext">Find next</button>
+            <button class="dialog-btn" id="find-replace" type="button" data-i18n="find.replace">Replace</button>
+            <button class="dialog-btn dialog-btn-primary" id="find-replace-all" type="button" data-i18n="find.replaceAll">Replace all</button>
+            <button class="dialog-btn" id="find-cancel" type="button" data-i18n="common.close">Close</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="settings-dialog" class="info-dialog settings-dialog" aria-labelledby="settings-title">
+        <div class="dialog-inner">
+          <button class="icon-btn dialog-close" id="settings-close" type="button" aria-label="Close dialog" data-i18n-aria-label="dialog.closeAria"><i data-lucide="x"></i></button>
+          <div id="settings-content"></div>
+        </div>
+      </dialog>
+
+      <dialog id="book-dialog" class="info-dialog book-dialog" aria-labelledby="book-title">
+        <div class="dialog-inner">
+          <button class="icon-btn dialog-close" id="book-close" type="button" aria-label="Close dialog" data-i18n-aria-label="dialog.closeAria"><i data-lucide="x"></i></button>
+          <div class="dialog-kicker"><i data-lucide="book-open"></i><span data-i18n="book.kicker">Web Uygulama Geliştirme 11</span></div>
+          <h2 class="dialog-title" id="book-title" data-i18n="book.title">Book applications</h2>
+          <p class="dialog-lead" data-i18n="book.lead">Add any application from the textbook as a new page with one click. Names show the book page and application number.</p>
+          <div class="book-tabs" id="book-tabs" role="tablist" aria-label="Book units" data-i18n-aria-label="book.tabsAria"></div>
+          <input class="dialog-input book-search" id="book-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search by page, number or title" data-i18n-placeholder="book.searchPlaceholder" aria-label="Search applications" data-i18n-aria-label="book.searchAria">
+          <div class="book-list" id="book-list"></div>
+        </div>
+      </dialog>
+
+      <dialog id="confirm-dialog" class="info-dialog confirm-dialog" aria-labelledby="confirm-title">
+        <div class="dialog-inner">
+          <h2 class="dialog-title" id="confirm-title" data-i18n="confirm.deleteTitle">Delete file</h2>
+          <p class="dialog-lead" id="confirm-message"></p>
+          <div class="dialog-actions">
+            <button class="dialog-btn" id="confirm-cancel" type="button" data-i18n="common.cancel">Cancel</button>
+            <button class="dialog-btn dialog-btn-danger" id="confirm-ok" type="button" data-i18n="confirm.deleteOk">Delete file</button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  </body>
+</html>

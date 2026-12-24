@@ -1,0 +1,19 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('ch1vasDesktop', {
+  isDesktop: true,
+  pickFolder: () => ipcRenderer.invoke('ch1vas:pick-folder'),
+  openFolder: () => ipcRenderer.invoke('ch1vas:open-folder'),
+  saveFiles: (folder, files) => ipcRenderer.invoke('ch1vas:save-files', folder, files),
+});
+
+contextBridge.exposeInMainWorld('ch1vasUpdater', {
+  check: () => ipcRenderer.invoke('ch1vas:update-check'),
+  install: () => ipcRenderer.invoke('ch1vas:update-install'),
+  onStatus: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('ch1vas:update-status', listener);
+    return () => ipcRenderer.removeListener('ch1vas:update-status', listener);
+  },
+});
