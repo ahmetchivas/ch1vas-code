@@ -75,7 +75,7 @@ const THEME_KEY = 'ch1vas-theme';
 const SETTINGS_KEY = 'ch1vas-settings';
 const SAVE_FOLDER_KEY = 'ch1vas-save-folder';
 const PROJECT_KEY = 'ch1vas-code-project-v2';
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0';
 const THEME_IDS = ['dark', 'light', 'midnight', 'forest', 'ocean', 'sepia', 'sunset'];
 const LIGHT_THEME_IDS = new Set(['light', 'sepia']);
 const THEME_SWATCH_COLORS = {
@@ -3507,7 +3507,6 @@ let updateWired = false;
 let updateDismissedVersion = null;
 let updateStartupScan = false;
 let updateScanTimer = null;
-let updateUpToDateTimer = null;
 
 function clearScanTimer() {
   if (updateScanTimer) {
@@ -3516,31 +3515,17 @@ function clearScanTimer() {
   }
 }
 
-function clearUpToDateTimer() {
-  if (updateUpToDateTimer) {
-    clearTimeout(updateUpToDateTimer);
-    updateUpToDateTimer = null;
-  }
-}
-
-// Every launch shows a short scan. The update window then closes by itself on
-// "up to date", or turns into the update offer when a new version exists.
+// Every launch runs a short scan with nothing on screen. Only a new version
+// opens the update window and asks if the user wants to update.
 function startStartupUpdateScan() {
   if (!updaterApi() || !refs.updateDialog) return;
   updateStartupScan = true;
-  updateStatus = { state: 'scanning', version: APP_VERSION };
-  renderUpdateDialog();
+  updateStatus = { state: 'checking', version: APP_VERSION };
   clearScanTimer();
   updateScanTimer = setTimeout(() => {
     updateScanTimer = null;
-    if (!updateStartupScan) return;
     updateStartupScan = false;
-    if (updateStatus && updateStatus.state === 'scanning') {
-      updateStatus = { state: 'idle', version: APP_VERSION };
-      closeModal(refs.updateDialog);
-      refreshSettingsUpdateSection();
-    }
-  }, 9000);
+  }, 15000);
 }
 
 function updaterApi() {
@@ -3553,10 +3538,7 @@ function updateStatusText() {
   const version = status.version || APP_VERSION;
   switch (status.state) {
     case 'checking':
-    case 'scanning':
       return t('settings.updateChecking');
-    case 'uptodate':
-      return t('settings.updateUpToDate', { version });
     case 'available':
       return t('settings.updateAvailable', { version });
     case 'downloading':
@@ -3579,7 +3561,6 @@ function updateActionsMarkup() {
   const status = updateStatus || {};
   const busy =
     status.state === 'checking' ||
-    status.state === 'scanning' ||
     status.state === 'downloading' ||
     status.state === 'restarting';
   const buttons = [
@@ -3608,22 +3589,6 @@ function refreshSettingsUpdateSection() {
 
 function updateDialogMarkup(status) {
   const version = status.version || APP_VERSION;
-  if (status.state === 'scanning') {
-    return `
-      <div class="dialog-kicker">${icon('RefreshCw')}${escapeHtml(t('update.kicker'))}</div>
-      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.scanningTitle'))}</h2>
-      <p class="dialog-lead">${escapeHtml(t('update.scanningLead'))}</p>
-      <div class="update-progress update-progress-indeterminate" role="progressbar" aria-label="${escapeHtml(t('update.scanningTitle'))}"><span></span></div>
-      <div class="dialog-actions">
-        <button class="dialog-btn" id="update-later" type="button">${escapeHtml(t('common.close'))}</button>
-      </div>`;
-  }
-  if (status.state === 'uptodate') {
-    return `
-      <div class="dialog-kicker">${icon('CircleCheck')}${escapeHtml(t('update.kicker'))}</div>
-      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.upToDateTitle'))}</h2>
-      <p class="dialog-lead" style="margin-bottom: 0">${escapeHtml(t('update.upToDateLead', { version }))}</p>`;
-  }
   if (status.state === 'available') {
     return `
       <div class="dialog-kicker">${icon('Download')}${escapeHtml(t('update.kicker'))}</div>
@@ -3691,17 +3656,13 @@ function applyUpdateStatus(status, { quiet = false } = {}) {
   const state = status.state;
   const version = status.version || APP_VERSION;
   if (state === 'checking') {
-    if (updateStartupScan) {
-      updateStatus = { state: 'scanning', version };
-      renderUpdateDialog();
-    }
+    // The startup scan stays hidden; the settings section still shows progress.
     refreshSettingsUpdateSection();
     return;
   }
   if (state === 'available') {
     updateStartupScan = false;
     clearScanTimer();
-    clearUpToDateTimer();
     if (updateManualCheck) updateDismissedVersion = null;
     if (updateManualCheck || updateDismissedVersion !== version || (refs.updateDialog && refs.updateDialog.open)) {
       renderUpdateDialog();
@@ -3709,12 +3670,10 @@ function applyUpdateStatus(status, { quiet = false } = {}) {
   } else if (state === 'downloading' || state === 'restarting') {
     updateStartupScan = false;
     clearScanTimer();
-    clearUpToDateTimer();
     renderUpdateDialog();
   } else if (state === 'downloaded') {
     updateStartupScan = false;
     clearScanTimer();
-    clearUpToDateTimer();
     updateDismissedVersion = null;
     if (previous !== 'downloaded') {
       renderUpdateDialog();
@@ -3726,7 +3685,6 @@ function applyUpdateStatus(status, { quiet = false } = {}) {
     const scanning = updateStartupScan;
     updateStartupScan = false;
     clearScanTimer();
-    clearUpToDateTimer();
     if (refs.updateDialog && refs.updateDialog.open && previous === 'downloading') {
       renderUpdateDialog();
     } else {
@@ -3734,24 +3692,9 @@ function applyUpdateStatus(status, { quiet = false } = {}) {
       if (!scanning && updateManualCheck && !quiet) toast(t('toast.updateError'), 'warn', 'TriangleAlert');
     }
   } else if (state === 'not-available') {
-    const scanning = updateStartupScan;
+    // Up to date: the hidden startup scan closes without any window.
     updateStartupScan = false;
     clearScanTimer();
-    clearUpToDateTimer();
-    if (scanning) {
-      updateStatus = { state: 'uptodate', version };
-      renderUpdateDialog();
-      refreshSettingsUpdateSection();
-      updateUpToDateTimer = setTimeout(() => {
-        updateUpToDateTimer = null;
-        if (updateStatus && updateStatus.state === 'uptodate') {
-          updateStatus = { state: 'not-available', version };
-          closeModal(refs.updateDialog);
-          refreshSettingsUpdateSection();
-        }
-      }, 1500);
-      return;
-    }
     closeModal(refs.updateDialog);
     if (updateManualCheck && !quiet) toast(t('toast.updateNone'));
   }
@@ -4242,11 +4185,6 @@ function bindEvents() {
         if (current === 'available') {
           updateDismissedVersion = updateStatus.version || APP_VERSION;
         }
-        if (current === 'scanning') {
-          updateStartupScan = false;
-          clearScanTimer();
-          updateStatus = { state: 'idle', version: APP_VERSION };
-        }
         closeModal(refs.updateDialog);
       }
     });
@@ -4256,12 +4194,6 @@ function bindEvents() {
       const state = updateStatus && updateStatus.state;
       if (state === 'downloading' || state === 'restarting') {
         event.preventDefault();
-        return;
-      }
-      if (state === 'scanning') {
-        updateStartupScan = false;
-        clearScanTimer();
-        updateStatus = { state: 'idle', version: APP_VERSION };
         return;
       }
       if (state === 'available') updateDismissedVersion = updateStatus.version || APP_VERSION;

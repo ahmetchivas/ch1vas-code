@@ -202,8 +202,8 @@ function registerUpdateHandlers() {
     sendUpdateStatus({ state: 'error', message: String((error && error.message) || error) });
   });
 
-  // Short scan on every launch: the window shows the scan, then either offers
-  // the new version or closes by itself when the app is up to date.
+  // Short scan on every launch: it stays hidden. Only a new version opens the
+  // update window and asks the user if they want to update.
   setTimeout(() => {
     if (updateCheckPending) return;
     updateCheckPending = true;
