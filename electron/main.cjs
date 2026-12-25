@@ -202,10 +202,12 @@ function registerUpdateHandlers() {
     sendUpdateStatus({ state: 'error', message: String((error && error.message) || error) });
   });
 
-  // Check once at startup so the welcome screen can offer the update.
+  // Short scan on every launch: the window shows the scan, then either offers
+  // the new version or closes by itself when the app is up to date.
   setTimeout(() => {
     if (updateCheckPending) return;
     updateCheckPending = true;
+    sendUpdateStatus({ state: 'checking', version: app.getVersion() });
     autoUpdater
       .checkForUpdates()
       .catch((error) => {
@@ -214,7 +216,7 @@ function registerUpdateHandlers() {
       .finally(() => {
         updateCheckPending = false;
       });
-  }, 3000);
+  }, 800);
 }
 
 app.whenReady().then(() => {

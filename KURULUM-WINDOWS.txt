@@ -1,7 +1,7 @@
-Ch1vas Code 1.10.0 - Windows Kurulumu
+Ch1vas Code 1.11.0 - Windows Kurulumu
 ======================================
 
-1) Ch1vas-Code-Setup-1.10.0.exe dosyasina cift tiklayin.
+1) Ch1vas-Code-Setup-1.11.0.exe dosyasina cift tiklayin.
 2) Windows "Windows protected your PC" uyarisi gosterirse:
    More info (Daha fazla bilgi) > Run anyway (Yine de calistir) secin.
    Kurulum dosyasi dijital imzali degildir; bu uyari normaldir.
@@ -12,6 +12,23 @@ Ch1vas Code 1.10.0 - Windows Kurulumu
 5) Masaustu ve Baslat menusunde "Ch1vas Code" kisayolu olusur.
 6) Kaldirmak icin: Ayarlar > Uygulamalar > Ch1vas Code > Kaldir
    veya Baslat menusundeki "Ch1vas Code'u Kaldir" kisayolunu kullanin.
+
+Yenilikler (1.11.0):
+- Kitap uygulamalari artik yeni sayfa acmaz; secilen uygulamanin kodu
+  dogrudan hizli baslatmadaki index.html ve style.css dosyalarina yazilir:
+  - Kitaptaki HTML kodu index.html dosyasina yazilir.
+  - Kitaptaki <style> CSS kodlari style.css dosyasina yazilir ve
+    index.html bu dosyaya baglanir.
+  - CSS'i olmayan uygulamalarda style.css bos kalir.
+  - Onizleme, kaydetme ve disa aktarma index.html + style.css ile calisir.
+  - Kitap kodlari kitaptaki haliyle kullanilir.
+- Uygulama her acilista kisa bir guncelleme taramasi yapar:
+  - Acilista kucuk "Guncelleme taraniyor" penceresi gorunur.
+  - Yeni surum varsa ayni pencere "Yeni surum mevcut" ekranina doner.
+  - Yeni surum yoksa "Guncel surum" yazip 1-2 saniye icinde kapanir.
+  - Internet yoksa tarama penceresi sessizce kapanir.
+  - Tarama 9 saniyeden uzun surerse pencere kendiliginden kapanir;
+    denetim arka planda surer.
 
 Yenilikler (1.10.0):
 - Guncelleme akisi yenilendi; kurulum (Setup) ekrani artik acilmaz:

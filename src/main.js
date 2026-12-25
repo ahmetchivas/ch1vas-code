@@ -75,7 +75,7 @@ const THEME_KEY = 'ch1vas-theme';
 const SETTINGS_KEY = 'ch1vas-settings';
 const SAVE_FOLDER_KEY = 'ch1vas-save-folder';
 const PROJECT_KEY = 'ch1vas-code-project-v2';
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 const THEME_IDS = ['dark', 'light', 'midnight', 'forest', 'ocean', 'sepia', 'sunset'];
 const LIGHT_THEME_IDS = new Set(['light', 'sepia']);
 const THEME_SWATCH_COLORS = {
@@ -3505,6 +3505,43 @@ let updateStatus = { state: 'idle' };
 let updateManualCheck = false;
 let updateWired = false;
 let updateDismissedVersion = null;
+let updateStartupScan = false;
+let updateScanTimer = null;
+let updateUpToDateTimer = null;
+
+function clearScanTimer() {
+  if (updateScanTimer) {
+    clearTimeout(updateScanTimer);
+    updateScanTimer = null;
+  }
+}
+
+function clearUpToDateTimer() {
+  if (updateUpToDateTimer) {
+    clearTimeout(updateUpToDateTimer);
+    updateUpToDateTimer = null;
+  }
+}
+
+// Every launch shows a short scan. The update window then closes by itself on
+// "up to date", or turns into the update offer when a new version exists.
+function startStartupUpdateScan() {
+  if (!updaterApi() || !refs.updateDialog) return;
+  updateStartupScan = true;
+  updateStatus = { state: 'scanning', version: APP_VERSION };
+  renderUpdateDialog();
+  clearScanTimer();
+  updateScanTimer = setTimeout(() => {
+    updateScanTimer = null;
+    if (!updateStartupScan) return;
+    updateStartupScan = false;
+    if (updateStatus && updateStatus.state === 'scanning') {
+      updateStatus = { state: 'idle', version: APP_VERSION };
+      closeModal(refs.updateDialog);
+      refreshSettingsUpdateSection();
+    }
+  }, 9000);
+}
 
 function updaterApi() {
   return window.ch1vasUpdater && typeof window.ch1vasUpdater.check === 'function' ? window.ch1vasUpdater : null;
@@ -3516,7 +3553,10 @@ function updateStatusText() {
   const version = status.version || APP_VERSION;
   switch (status.state) {
     case 'checking':
+    case 'scanning':
       return t('settings.updateChecking');
+    case 'uptodate':
+      return t('settings.updateUpToDate', { version });
     case 'available':
       return t('settings.updateAvailable', { version });
     case 'downloading':
@@ -3537,7 +3577,11 @@ function updateStatusText() {
 function updateActionsMarkup() {
   if (!updaterApi()) return '';
   const status = updateStatus || {};
-  const busy = status.state === 'checking' || status.state === 'downloading' || status.state === 'restarting';
+  const busy =
+    status.state === 'checking' ||
+    status.state === 'scanning' ||
+    status.state === 'downloading' ||
+    status.state === 'restarting';
   const buttons = [
     `<button class="dialog-btn" id="settings-update-check" type="button"${busy ? ' disabled' : ''}>${escapeHtml(t('settings.checkUpdates'))}</button>`,
   ];
@@ -3564,6 +3608,22 @@ function refreshSettingsUpdateSection() {
 
 function updateDialogMarkup(status) {
   const version = status.version || APP_VERSION;
+  if (status.state === 'scanning') {
+    return `
+      <div class="dialog-kicker">${icon('RefreshCw')}${escapeHtml(t('update.kicker'))}</div>
+      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.scanningTitle'))}</h2>
+      <p class="dialog-lead">${escapeHtml(t('update.scanningLead'))}</p>
+      <div class="update-progress update-progress-indeterminate" role="progressbar" aria-label="${escapeHtml(t('update.scanningTitle'))}"><span></span></div>
+      <div class="dialog-actions">
+        <button class="dialog-btn" id="update-later" type="button">${escapeHtml(t('common.close'))}</button>
+      </div>`;
+  }
+  if (status.state === 'uptodate') {
+    return `
+      <div class="dialog-kicker">${icon('CircleCheck')}${escapeHtml(t('update.kicker'))}</div>
+      <h2 class="dialog-title" id="update-title">${escapeHtml(t('update.upToDateTitle'))}</h2>
+      <p class="dialog-lead" style="margin-bottom: 0">${escapeHtml(t('update.upToDateLead', { version }))}</p>`;
+  }
   if (status.state === 'available') {
     return `
       <div class="dialog-kicker">${icon('Download')}${escapeHtml(t('update.kicker'))}</div>
@@ -3625,18 +3685,36 @@ function renderUpdateDialog() {
 }
 
 function applyUpdateStatus(status, { quiet = false } = {}) {
+  if (!status || typeof status !== 'object') return;
   const previous = updateStatus && updateStatus.state;
   updateStatus = status;
   const state = status.state;
   const version = status.version || APP_VERSION;
+  if (state === 'checking') {
+    if (updateStartupScan) {
+      updateStatus = { state: 'scanning', version };
+      renderUpdateDialog();
+    }
+    refreshSettingsUpdateSection();
+    return;
+  }
   if (state === 'available') {
+    updateStartupScan = false;
+    clearScanTimer();
+    clearUpToDateTimer();
     if (updateManualCheck) updateDismissedVersion = null;
     if (updateManualCheck || updateDismissedVersion !== version || (refs.updateDialog && refs.updateDialog.open)) {
       renderUpdateDialog();
     }
   } else if (state === 'downloading' || state === 'restarting') {
+    updateStartupScan = false;
+    clearScanTimer();
+    clearUpToDateTimer();
     renderUpdateDialog();
   } else if (state === 'downloaded') {
+    updateStartupScan = false;
+    clearScanTimer();
+    clearUpToDateTimer();
     updateDismissedVersion = null;
     if (previous !== 'downloaded') {
       renderUpdateDialog();
@@ -3645,13 +3723,35 @@ function applyUpdateStatus(status, { quiet = false } = {}) {
       renderUpdateDialog();
     }
   } else if (state === 'error') {
+    const scanning = updateStartupScan;
+    updateStartupScan = false;
+    clearScanTimer();
+    clearUpToDateTimer();
     if (refs.updateDialog && refs.updateDialog.open && previous === 'downloading') {
       renderUpdateDialog();
     } else {
       closeModal(refs.updateDialog);
-      if (updateManualCheck && !quiet) toast(t('toast.updateError'), 'warn', 'TriangleAlert');
+      if (!scanning && updateManualCheck && !quiet) toast(t('toast.updateError'), 'warn', 'TriangleAlert');
     }
   } else if (state === 'not-available') {
+    const scanning = updateStartupScan;
+    updateStartupScan = false;
+    clearScanTimer();
+    clearUpToDateTimer();
+    if (scanning) {
+      updateStatus = { state: 'uptodate', version };
+      renderUpdateDialog();
+      refreshSettingsUpdateSection();
+      updateUpToDateTimer = setTimeout(() => {
+        updateUpToDateTimer = null;
+        if (updateStatus && updateStatus.state === 'uptodate') {
+          updateStatus = { state: 'not-available', version };
+          closeModal(refs.updateDialog);
+          refreshSettingsUpdateSection();
+        }
+      }, 1500);
+      return;
+    }
     closeModal(refs.updateDialog);
     if (updateManualCheck && !quiet) toast(t('toast.updateNone'));
   }
@@ -3707,6 +3807,7 @@ function setUpdater() {
       })
       .catch(() => {});
   }
+  startStartupUpdateScan();
 }
 
 function persistSettings() {
@@ -3880,13 +3981,71 @@ function openBookDialog(unit = 'all') {
   requestAnimationFrame(() => refs.bookSearch?.focus());
 }
 
+// Split the book code into index.html and style.css: inline <style> blocks go
+// to style.css and the HTML links that file. The rest stays as printed in the book.
+function splitBookCode(code) {
+  const styles = [];
+  let html = String(code || '');
+  html = html.replace(/[ \t]*<style\b[^>]*>([\s\S]*?)<\/style>[ \t]*\r?\n?/gi, (_match, css) => {
+    if (css.trim()) styles.push(css.trim());
+    return '';
+  });
+  const css = styles.join('\n\n');
+  if (css) {
+    const link = '<link rel="stylesheet" href="style.css">';
+    if (!/<link\b[^>]*href\s*=\s*["'](?:\.\/)?style\.css["']/i.test(html)) {
+      if (/<\/head\s*>/i.test(html)) html = html.replace(/<\/head\s*>/i, `  ${link}\n</head>`);
+      else html = `${link}\n${html}`;
+    }
+  }
+  return { html, css };
+}
+
+function setBookFile(id, content) {
+  const existing = state.files[id];
+  if (existing) {
+    existing.content = content;
+  } else {
+    state.files[id] = { ...metaForFile(id), content, saved: content };
+    if (id === 'index.html') state.fileOrder = [id, ...state.fileOrder.filter((item) => item !== id)];
+    else state.fileOrder.push(id);
+  }
+  editorStates[id] = makeEditorState(content, metaForFile(id).language);
+  editorScroll[id] = 0;
+}
+
+function applyBookAppToProject(code) {
+  const { html, css } = splitBookCode(code);
+  setBookFile('index.html', html);
+  setBookFile('style.css', css);
+  if (state.activeFile && state.activeFile !== 'index.html' && view) {
+    editorScroll[state.activeFile] = view.scrollDOM.scrollTop;
+    editorStates[state.activeFile] = view.state;
+  }
+  state.activeFile = 'index.html';
+  if (view) {
+    view.setState(editorStates['index.html']);
+    view.scrollDOM.scrollTop = 0;
+  }
+  state.previewFile = 'index.html';
+  state.selectedPath = null;
+  state.domCollapsed.clear();
+  state.domExpanded.clear();
+  renderFileList();
+  renderTabs();
+  updateFileStatus();
+  updateMenuStates();
+  setPreviewTitle();
+  updatePreview({ preserveScroll: false });
+  scheduleAutosave();
+}
+
 function addBookApp(token) {
   const [unitId, key] = String(token || '').split(':');
   const unit = BOOK_UNITS.find((item) => item.id === unitId);
   if (!unit) return;
   const isExercise = !/^\d+$/.test(key || '');
   let item = null;
-  let baseName = '';
   let page = 0;
   let no = 0;
   if (isExercise) {
@@ -3894,27 +4053,16 @@ function addBookApp(token) {
     if (!item) return;
     page = item.page;
     no = bookExerciseLabel(unitId, item).no;
-    baseName = `sayfa-${page}-sira-sizde-${no}.html`;
   } else {
     no = Number(key);
     item = unit.apps.find((app) => app.no === no) || null;
     if (!item) return;
     page = item.page;
-    baseName = `sayfa-${page}-uygulama-${no}.html`;
   }
-  let id = baseName;
-  if (state.files[baseName] && state.files[baseName].content === item.code) {
-    id = baseName;
-  } else {
-    id = uniqueFileName(baseName);
-    createFileRecord(id, item.code, { open: true });
-    if (state.showWelcome) enterEditor();
-    scheduleAutosave();
-    toast(t(isExercise ? 'toast.bookSiraAdded' : 'toast.bookAdded', { page, no, id }), 'success', 'FolderOpen');
-  }
-  if (state.files[id] && state.activeFile !== id) openFile(id);
+  applyBookAppToProject(item.code);
   if (state.showWelcome) enterEditor();
   closeModal(refs.bookDialog);
+  toast(t(isExercise ? 'toast.bookSiraAdded' : 'toast.bookAdded', { page, no }), 'success', 'FolderOpen');
 }
 
 /* ==================================================================
@@ -4090,8 +4238,14 @@ function bindEvents() {
         return;
       }
       if (event.target.closest('#update-later')) {
-        if (updateStatus && updateStatus.state === 'available') {
+        const current = updateStatus && updateStatus.state;
+        if (current === 'available') {
           updateDismissedVersion = updateStatus.version || APP_VERSION;
+        }
+        if (current === 'scanning') {
+          updateStartupScan = false;
+          clearScanTimer();
+          updateStatus = { state: 'idle', version: APP_VERSION };
         }
         closeModal(refs.updateDialog);
       }
@@ -4102,6 +4256,12 @@ function bindEvents() {
       const state = updateStatus && updateStatus.state;
       if (state === 'downloading' || state === 'restarting') {
         event.preventDefault();
+        return;
+      }
+      if (state === 'scanning') {
+        updateStartupScan = false;
+        clearScanTimer();
+        updateStatus = { state: 'idle', version: APP_VERSION };
         return;
       }
       if (state === 'available') updateDismissedVersion = updateStatus.version || APP_VERSION;
