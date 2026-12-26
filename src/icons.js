@@ -22,8 +22,10 @@ import {
   Search,
   Settings,
   Sun,
+  Terminal,
   Trash2,
   TriangleAlert,
+  Wrench,
   X,
 } from 'lucide';
 
@@ -50,8 +52,10 @@ const ICONS = {
   Search,
   Settings,
   Sun,
+  Terminal,
   Trash2,
   TriangleAlert,
+  Wrench,
   X,
 };
 

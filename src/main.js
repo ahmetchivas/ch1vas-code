@@ -57,6 +57,10 @@ import { applyStaticI18n, getEditorPhrases, getLanguage, setLanguage, t } from '
 import { INSERT_BLOCKS, PAGE_TEMPLATES, PAGE_TEMPLATE_ORDER, makeBlankHtml, starterContent, titleFromFileName } from './templates.js';
 import { BOOK_UNITS } from './book-apps.js';
 import { BOOK_EXERCISES } from './book-exercises.js';
+import { formatCss } from './format.js';
+import { linter, forceLinting } from '@codemirror/lint';
+import { makeCompletionSource } from './complete.js';
+import { getDiagnostics, getQuickFixes } from './lint.js';
 import {
   SOUND_PACKS,
   CUSTOM_SOUND_PACK,
@@ -75,7 +79,7 @@ const THEME_KEY = 'ch1vas-theme';
 const SETTINGS_KEY = 'ch1vas-settings';
 const SAVE_FOLDER_KEY = 'ch1vas-save-folder';
 const PROJECT_KEY = 'ch1vas-code-project-v2';
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 const THEME_IDS = ['dark', 'light', 'midnight', 'forest', 'ocean', 'sepia', 'sunset'];
 const LIGHT_THEME_IDS = new Set(['light', 'sepia']);
 const THEME_SWATCH_COLORS = {
@@ -124,7 +128,7 @@ function isLightTheme(theme) {
 }
 
 function loadSettings() {
-  const defaults = { soundEnabled: true, soundPack: 'mechanical', soundVolume: 0.6 };
+  const defaults = { soundEnabled: true, soundPack: 'mechanical', soundVolume: 0.6, wordWrap: false };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (!saved || typeof saved !== 'object') return defaults;
@@ -135,6 +139,7 @@ function loadSettings() {
         typeof saved.soundVolume === 'number' && Number.isFinite(saved.soundVolume)
           ? clamp(saved.soundVolume, 0, 1)
           : defaults.soundVolume,
+      wordWrap: typeof saved.wordWrap === 'boolean' ? saved.wordWrap : defaults.wordWrap,
     };
   } catch {
     return defaults;
@@ -316,6 +321,13 @@ const refs = {
   editorEl: $('editor'),
   previewPane: $('preview-pane'),
   frame: $('preview-frame'),
+  previewConsole: $('preview-console'),
+  consoleToggle: $('console-toggle'),
+  consoleClear: $('console-clear'),
+  consoleBody: $('console-body'),
+  consoleBadge: $('console-badge'),
+  formatCssBtn: $('format-css'),
+  quickFixBtn: $('quick-fix'),
   fileList: $('file-list'),
   filesMeta: $('files-meta'),
   domTree: $('dom-tree'),
@@ -384,6 +396,7 @@ const editorStates = {};
 const editorScroll = {};
 const themeCompartment = new Compartment();
 const phrasesCompartment = new Compartment();
+const wrapCompartment = new Compartment();
 let view = null;
 let previewTimer = null;
 let pendingScroll = null;
@@ -392,6 +405,13 @@ let autoCollapsedPanels = state.sidebarCollapsed;
 let applyingFromInspector = false;
 let sourceMismatchAt = 0;
 let autosaveTimer = null;
+let chromeSignature = '';
+let lastCursorText = '';
+let lastSyncText = '';
+let previewSyncing = null;
+let previewGeneration = 0;
+let previewLogs = [];
+let consoleOpen = false;
 let pendingConfirmAction = null;
 let newPageNameTouched = false;
 let newPageTemplate = 'blank';
@@ -630,7 +650,7 @@ function makeEditorState(content, language) {
       indentOnInput(),
       bracketMatching(),
       closeBrackets(),
-      autocompletion(),
+      autocompletion({ override: [makeCompletionSource(language)] }),
       rectangularSelection(),
       crosshairCursor(),
       highlightActiveLine(),
@@ -640,7 +660,9 @@ function makeEditorState(content, language) {
       Prec.highest(syntaxHighlighting(highlightStyle)),
       themeCompartment.of(makeEditorTheme(isLightTheme(state.theme))),
       phrasesCompartment.of(EditorState.phrases.of(getEditorPhrases())),
+      wrapCompartment.of(state.settings.wordWrap ? EditorView.lineWrapping : []),
       language === 'css' ? css() : language === 'javascript' ? javascript() : html(),
+      linter(makeLintSource(language), { delay: 450 }),
       keymap.of([
         ...closeBracketsKeymap,
         ...defaultKeymap,
@@ -656,6 +678,94 @@ function makeEditorState(content, language) {
       EditorView.updateListener.of(handleEditorUpdate),
     ],
   });
+}
+
+function makeLintSource(language) {
+  return (targetView) => {
+    const text = targetView.state.doc.toString();
+    const result = [];
+    for (const item of getDiagnostics(text, language)) {
+      let from = Math.max(0, Math.min(item.from, text.length));
+      let to = Math.max(0, Math.min(item.to, text.length));
+      if (to <= from) {
+        if (from > 0) from -= 1;
+        else to = Math.min(text.length, from + 1);
+      }
+      if (to <= from) continue;
+      const diagnostic = {
+        from,
+        to,
+        severity: item.severity || 'error',
+        message: t(item.messageKey, item.params || {}),
+      };
+      if (item.fix) {
+        diagnostic.actions = [{ name: t('lint.fix'), apply: (target) => applyEditorFixes(target, [item.fix]) }];
+      }
+      result.push(diagnostic);
+    }
+    return result;
+  };
+}
+
+function applyEditorFixes(targetView, fixes) {
+  if (!targetView || !fixes || !fixes.length) return false;
+  const length = targetView.state.doc.length;
+  const changes = fixes
+    .map((fix) => ({
+      from: Math.max(0, Math.min(fix.from, length)),
+      to: Math.max(0, Math.min(fix.to, length)),
+      insert: fix.insert,
+    }))
+    .filter((change) => change.from <= change.to)
+    .sort((a, b) => a.from - b.from || a.to - b.to);
+  if (!changes.length) return false;
+  targetView.dispatch({ changes });
+  return true;
+}
+
+function formatActiveDocument() {
+  const file = state.files[state.activeFile];
+  if (!view || !file) return;
+  if (file.language !== 'css') {
+    toast(t('toast.formatCssOnly'), 'warn', 'TriangleAlert');
+    return;
+  }
+  const current = view.state.doc.toString();
+  const formatted = formatCss(current);
+  if (!formatted || formatted === current) {
+    toast(t('toast.formatNoChange'), 'info', 'CircleCheck');
+    return;
+  }
+  view.dispatch({ changes: { from: 0, to: current.length, insert: formatted } });
+  editorStates[state.activeFile] = view.state;
+  state.files[state.activeFile].content = view.state.doc.toString();
+  scheduleAutosave();
+  toast(t('toast.formatted'), 'success', 'Braces');
+}
+
+function applyQuickFixes() {
+  if (!view) return;
+  const file = state.files[state.activeFile];
+  if (!file) return;
+  const fixes = getQuickFixes(view.state.doc.toString(), file.language);
+  if (!fixes.length) {
+    toast(t('toast.noFixes'), 'info', 'CircleCheck');
+    return;
+  }
+  applyEditorFixes(view, fixes);
+  toast(t('toast.fixesApplied', { count: fixes.length }), 'success', 'Wrench');
+}
+
+function updateEditorWrap() {
+  if (!view) return;
+  const spec = { effects: wrapCompartment.reconfigure(state.settings.wordWrap ? EditorView.lineWrapping : []) };
+  for (const id of state.fileOrder) {
+    if (id !== state.activeFile && editorStates[id]) {
+      editorStates[id] = editorStates[id].update(spec).state;
+    }
+  }
+  view.dispatch(spec);
+  editorStates[state.activeFile] = view.state;
 }
 
 function initEditor() {
@@ -707,7 +817,7 @@ function handleEditorUpdate(update) {
   if (update.docChanged) {
     const file = state.files[state.activeFile];
     if (file) file.content = update.state.doc.toString();
-    refreshFileChrome();
+    syncDirtyChrome();
     if (!applyingFromInspector) {
       schedulePreviewUpdate();
       scheduleAutosave();
@@ -721,7 +831,10 @@ function updateCursorStatus() {
   const head = view.state.selection.main.head;
   const line = view.state.doc.lineAt(head);
   const col = head - line.from + 1;
-  refs.statusCursor.textContent = t('status.lncol', { line: line.number, col });
+  const text = t('status.lncol', { line: line.number, col });
+  if (text === lastCursorText) return;
+  lastCursorText = text;
+  refs.statusCursor.textContent = text;
 }
 
 /* ==================================================================
@@ -804,7 +917,26 @@ function currentFolderLabel() {
   return state.saveFolder || (state.dirHandle && state.dirHandle.name) || '';
 }
 
+function dirtySignature() {
+  let signature = '';
+  for (const id of state.fileOrder) {
+    const file = state.files[id];
+    signature += file && file.content !== file.saved ? '1' : '0';
+  }
+  return signature;
+}
+
+function syncDirtyChrome() {
+  const signature = dirtySignature();
+  if (signature === chromeSignature) return;
+  chromeSignature = signature;
+  renderFileList();
+  renderTabs();
+  updateSaveState();
+}
+
 function refreshFileChrome() {
+  chromeSignature = dirtySignature();
   renderFileList();
   renderTabs();
   updateSaveState();
@@ -1175,18 +1307,145 @@ function exportProject() {
    Live preview
 ================================================================== */
 
+function buildConsoleHook() {
+  const fallbackLabel = JSON.stringify(t('preview.imageFallback'));
+  return `<script data-ch1-internal="true">
+(function () {
+  var GEN = ${previewGeneration};
+  var FALLBACK_LABEL = ${fallbackLabel};
+  function fmt(value) {
+    if (value === undefined) return 'undefined';
+    if (value === null) return 'null';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (value instanceof Error) return value.message || String(value);
+    try {
+      var text = JSON.stringify(value);
+      if (text !== undefined) return text;
+    } catch (error) {}
+    return String(value);
+  }
+  function send(level, args) {
+    try {
+      var text = Array.prototype.map.call(args, fmt).join(' ').slice(0, 2000);
+      parent.postMessage({ ch1vasConsole: true, gen: GEN, level: level, text: text }, '*');
+    } catch (error) {}
+  }
+  ['log', 'info', 'warn', 'error'].forEach(function (level) {
+    var original = console[level];
+    console[level] = function () {
+      send(level, arguments);
+      try {
+        if (original) original.apply(console, arguments);
+      } catch (error) {}
+    };
+  });
+  function escapeXml(value) {
+    return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function swapImage(img) {
+    if (!img || img.tagName !== 'IMG' || img.getAttribute('data-ch1-fallback')) return;
+    img.setAttribute('data-ch1-fallback', 'true');
+    var width = parseInt(img.getAttribute('width') || '', 10) || img.naturalWidth || img.width || 320;
+    var height = parseInt(img.getAttribute('height') || '', 10) || img.naturalHeight || img.height || 200;
+    if (!width || width > 2400) width = 320;
+    if (!height || height > 2400) height = 200;
+    var label = escapeXml((img.getAttribute('alt') || FALLBACK_LABEL).slice(0, 60));
+    var fontSize = Math.max(11, Math.min(18, Math.round(width / 18)));
+    var centerX = Math.round(width / 2);
+    var centerY = Math.round(height / 2);
+    var svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
+      '<rect width="100%" height="100%" fill="#e2e8f0"/>' +
+      '<g fill="none" stroke="#64748b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' +
+      '<rect x="' + (centerX - 24) + '" y="' + (centerY - 34) + '" width="48" height="36" rx="4"/>' +
+      '<path d="M' + (centerX - 16) + ' ' + (centerY + 2) + ' l10 -12 l8 8 l6 -5 l10 9"/>' +
+      '<circle cx="' + (centerX + 12) + '" cy="' + (centerY - 24) + '" r="3"/>' +
+      '</g>' +
+      '<text x="50%" y="' + (centerY + 28) + '" text-anchor="middle" font-family="Arial, sans-serif" font-size="' + fontSize + '" fill="#475569">' + (label || escapeXml(FALLBACK_LABEL)) + '</text>' +
+      '</svg>';
+    img.removeAttribute('srcset');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  window.addEventListener('error', function (event) {
+    var target = event && event.target;
+    if (target && target.tagName === 'IMG') {
+      swapImage(target);
+      return;
+    }
+    if (target && target !== window && target.tagName) return;
+    var message = (event && event.message) || 'Error';
+    var where = event && event.lineno ? ' (line ' + event.lineno + ')' : '';
+    send('error', [message + where]);
+  }, true);
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event && event.reason;
+    send('error', ['Promise: ' + fmt(reason)]);
+  });
+})();
+</script>`;
+}
+
 function buildPreviewDocument() {
   const htmlSource = state.files[getPreviewFileId()]?.content ?? '';
   const cssSource = state.files['style.css']?.content ?? '';
   const safeCss = cssSource.replace(/<\/style/gi, '<\\/style');
   const styleTag = `<style data-ch1-preview-style data-ch1-internal="true">\n${safeCss}\n</style>`;
+  const hook = buildConsoleHook();
   let output = htmlSource.replace(
     /<link\b[^>]*href\s*=\s*["'](?:\.\/)?style\.css["'][^>]*>/gi,
     '',
   );
-  if (/<\/head\s*>/i.test(output)) output = output.replace(/<\/head\s*>/i, `${styleTag}\n</head>`);
-  else output = `${styleTag}\n${output}`;
+  const headMatch = /<head\b[^>]*>/i.exec(output);
+  if (headMatch) {
+    const insert = `${headMatch[0]}\n${hook}\n${styleTag}`;
+    output = `${output.slice(0, headMatch.index)}${insert}${output.slice(headMatch.index + headMatch[0].length)}`;
+  } else {
+    output = `${hook}\n${styleTag}\n${output}`;
+  }
   return output;
+}
+
+function renderConsole() {
+  if (!refs.consoleBody || !refs.consoleBadge) return;
+  const errors = previewLogs.filter((entry) => entry.level === 'error').length;
+  refs.consoleBadge.textContent = String(previewLogs.length);
+  refs.consoleBadge.hidden = previewLogs.length === 0;
+  refs.consoleBadge.classList.toggle('is-error', errors > 0);
+  if (!consoleOpen) return;
+  refs.consoleBody.innerHTML = previewLogs.length
+    ? previewLogs
+        .map((entry) => `<div class="console-line console-${escapeHtml(entry.level)}">${escapeHtml(entry.text)}</div>`)
+        .join('')
+    : `<div class="console-empty">${escapeHtml(t('console.empty'))}</div>`;
+  refs.consoleBody.scrollTop = refs.consoleBody.scrollHeight;
+}
+
+function setConsoleOpen(open) {
+  consoleOpen = Boolean(open);
+  if (refs.previewConsole) refs.previewConsole.classList.toggle('is-open', consoleOpen);
+  if (refs.consoleToggle) refs.consoleToggle.setAttribute('aria-expanded', String(consoleOpen));
+  if (refs.consoleBody) refs.consoleBody.hidden = !consoleOpen;
+  renderConsole();
+}
+
+function clearPreviewConsole() {
+  previewLogs = [];
+  renderConsole();
+}
+
+function addPreviewLog(level, text) {
+  const safeLevel = ['log', 'info', 'warn', 'error'].includes(level) ? level : 'log';
+  if (previewLogs.length >= 200) previewLogs.shift();
+  previewLogs.push({ level: safeLevel, text: String(text ?? '') });
+  renderConsole();
+}
+
+function handlePreviewMessage(event) {
+  if (!refs.frame || event.source !== refs.frame.contentWindow) return;
+  const data = event.data;
+  if (!data || data.ch1vasConsole !== true || data.gen !== previewGeneration) return;
+  addPreviewLog(data.level, data.text);
 }
 
 function readPreviewScroll() {
@@ -1200,8 +1459,14 @@ function readPreviewScroll() {
 }
 
 function setPreviewSync(syncing) {
-  refs.statusSync.classList.toggle('is-updating', syncing);
-  refs.statusSyncText.textContent = t(syncing ? 'status.syncing' : 'status.synced');
+  if (previewSyncing !== syncing) {
+    previewSyncing = syncing;
+    refs.statusSync.classList.toggle('is-updating', syncing);
+  }
+  const text = t(syncing ? 'status.syncing' : 'status.synced');
+  if (text === lastSyncText) return;
+  lastSyncText = text;
+  refs.statusSyncText.textContent = text;
 }
 
 function setPreviewTitle(fileId = getPreviewFileId()) {
@@ -1211,6 +1476,9 @@ function setPreviewTitle(fileId = getPreviewFileId()) {
 function updatePreview({ preserveScroll = true } = {}) {
   clearTimeout(previewTimer);
   pendingScroll = preserveScroll && state.previewReady ? readPreviewScroll() : null;
+  previewGeneration += 1;
+  previewLogs = [];
+  renderConsole();
   setPreviewSync(true);
   refs.frame.srcdoc = buildPreviewDocument();
 }
@@ -2587,6 +2855,7 @@ function applyLanguage(lang, { persist = true } = {}) {
   document.documentElement.lang = state.language;
   applyStaticI18n(document);
   updateEditorLanguage();
+  if (view) forceLinting(view);
   updateLanguageSwitch();
   updateThemeButton();
   setPreviewTitle();
@@ -2596,6 +2865,7 @@ function applyLanguage(lang, { persist = true } = {}) {
   updateFileStatus();
   updateSaveState();
   updateWelcomeInfo();
+  renderConsole();
 
   if (state.previewReady) {
     renderDomTree();
@@ -3441,6 +3711,12 @@ function handleAction(action, item) {
     case 'book-apps':
       openBookDialog(item?.dataset.bookUnit || 'all');
       break;
+    case 'format-css':
+      formatActiveDocument();
+      break;
+    case 'quick-fix':
+      applyQuickFixes();
+      break;
     case 'check-updates':
       checkUpdatesFromMenu();
       break;
@@ -3793,6 +4069,12 @@ function renderSettingsDialog() {
     <p class="dialog-lead">${escapeHtml(t('settings.lead'))}</p>
     <p class="dialog-section-label">${escapeHtml(t('settings.themeTitle'))}</p>
     <div class="theme-grid" role="group" aria-label="${escapeHtml(t('settings.themeAria'))}">${themeCards}</div>
+    <p class="dialog-section-label">${escapeHtml(t('settings.editorTitle'))}</p>
+    <label class="settings-row settings-toggle">
+      <input type="checkbox" id="settings-word-wrap"${state.settings.wordWrap ? ' checked' : ''}>
+      <span>${escapeHtml(t('settings.wordWrap'))}</span>
+    </label>
+    <p class="field-hint">${escapeHtml(t('settings.wordWrapLead'))}</p>
     <p class="dialog-section-label">${escapeHtml(t('settings.soundTitle'))}</p>
     <label class="settings-row settings-toggle">
       <input type="checkbox" id="settings-sound-enabled"${state.settings.soundEnabled ? ' checked' : ''}>
@@ -3836,6 +4118,9 @@ function openSettingsDialog() {
 
 let bookUnit = 'all';
 let bookQuery = '';
+let bookRowsCache = null;
+let bookRowsCacheLang = '';
+let bookSearchTimer = null;
 
 function bookUnitLabel(unitId) {
   return t(`book.unit.${unitId}`);
@@ -3847,24 +4132,36 @@ function bookExerciseLabel(unitId, ex) {
   return { no, text: t('book.siraLabel', { page: ex.page, no }) };
 }
 
-function bookRowsFor(unit, kind) {
-  if (kind === 'app') {
-    return unit.apps.map((app) => ({
-      token: `${unit.id}:${app.no}`,
-      label: t('book.itemLabel', { page: app.page, no: app.no }),
-      title: app.title,
-      search: `${app.page} ${app.no} ${app.title}`,
+function getBookRowsCache() {
+  if (bookRowsCache && bookRowsCacheLang === state.language) return bookRowsCache;
+  const cache = {};
+  for (const unit of BOOK_UNITS) {
+    const app = unit.apps.map((item) => ({
+      token: `${unit.id}:${item.no}`,
+      label: t('book.itemLabel', { page: item.page, no: item.no }),
+      title: item.title,
+      haystack: `${item.page} ${item.no} ${item.title}`.toLowerCase(),
     }));
+    const sira = BOOK_EXERCISES.filter((ex) => ex.unit === unit.id).map((ex) => {
+      const id = bookExerciseLabel(unit.id, ex);
+      return {
+        token: `${unit.id}:${ex.key}`,
+        label: id.text,
+        title: ex.title,
+        haystack: `${ex.page} ${id.no} ${ex.key} ${ex.title} sıra sizde sira sizde exercise practice`.toLowerCase(),
+      };
+    });
+    cache[unit.id] = { app, sira };
   }
-  return BOOK_EXERCISES.filter((ex) => ex.unit === unit.id).map((ex) => {
-    const id = bookExerciseLabel(unit.id, ex);
-    return {
-      token: `${unit.id}:${ex.key}`,
-      label: id.text,
-      title: ex.title,
-      search: `${ex.page} ${id.no} ${ex.key} ${ex.title} sıra sizde sira sizde exercise practice`,
-    };
-  });
+  bookRowsCache = cache;
+  bookRowsCacheLang = state.language;
+  return cache;
+}
+
+function bookRowsFor(unit, kind) {
+  const cache = getBookRowsCache();
+  const entry = cache[unit.id];
+  return entry ? entry[kind] : [];
 }
 
 function bookRowHtml(row) {
@@ -3891,7 +4188,7 @@ function renderBookTabs() {
 function renderBookList() {
   if (!refs.bookList) return;
   const query = bookQuery.trim().toLowerCase();
-  const matches = (row) => !query || `${row.label} ${row.title} ${row.search}`.toLowerCase().includes(query);
+  const matches = (row) => !query || row.haystack.includes(query);
   const sections = [];
   for (const unit of BOOK_UNITS) {
     if (bookUnit === 'sira') {
@@ -3915,6 +4212,10 @@ function renderBookList() {
 function openBookDialog(unit = 'all') {
   if (!refs.bookDialog) return;
   const validTabs = ['all', 'sira', ...BOOK_UNITS.map((item) => item.id)];
+  if (bookSearchTimer) {
+    clearTimeout(bookSearchTimer);
+    bookSearchTimer = null;
+  }
   bookUnit = validTabs.includes(unit) ? unit : 'all';
   bookQuery = '';
   if (refs.bookSearch) refs.bookSearch.value = '';
@@ -3924,16 +4225,27 @@ function openBookDialog(unit = 'all') {
   requestAnimationFrame(() => refs.bookSearch?.focus());
 }
 
+function tidyBookHtml(html) {
+  return String(html || '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 // Split the book code into index.html and style.css: inline <style> blocks go
-// to style.css and the HTML links that file. The rest stays as printed in the book.
+// to style.css (formatted, one declaration per line) and the HTML links that
+// file. The rest stays as printed in the book.
 function splitBookCode(code) {
   const styles = [];
   let html = String(code || '');
   html = html.replace(/[ \t]*<style\b[^>]*>([\s\S]*?)<\/style>[ \t]*\r?\n?/gi, (_match, css) => {
-    if (css.trim()) styles.push(css.trim());
+    if (css.trim()) styles.push(css);
     return '';
   });
-  const css = styles.join('\n\n');
+  const css = formatCss(styles.join('\n'));
   if (css) {
     const link = '<link rel="stylesheet" href="style.css">';
     if (!/<link\b[^>]*href\s*=\s*["'](?:\.\/)?style\.css["']/i.test(html)) {
@@ -3941,7 +4253,7 @@ function splitBookCode(code) {
       else html = `${link}\n${html}`;
     }
   }
-  return { html, css };
+  return { html: tidyBookHtml(html), css };
 }
 
 function setBookFile(id, content) {
@@ -4002,10 +4314,32 @@ function addBookApp(token) {
     if (!item) return;
     page = item.page;
   }
-  applyBookAppToProject(item.code);
-  if (state.showWelcome) enterEditor();
-  closeModal(refs.bookDialog);
-  toast(t(isExercise ? 'toast.bookSiraAdded' : 'toast.bookAdded', { page, no }), 'success', 'FolderOpen');
+  const run = () => {
+    applyBookAppToProject(item.code);
+    if (state.showWelcome) enterEditor();
+    closeModal(refs.bookDialog);
+    toast(t(isExercise ? 'toast.bookSiraAdded' : 'toast.bookAdded', { page, no }), 'success', 'FolderOpen');
+  };
+  const filled = ['index.html', 'style.css'].filter((id) => isBookTargetFilled(id));
+  if (filled.length) {
+    pendingConfirmAction = run;
+    refs.confirmTitle.textContent = t('confirm.bookTitle');
+    refs.confirmMessage.textContent = t('confirm.bookMessage', { files: filled.join(', ') });
+    refs.confirmOk.textContent = t('confirm.bookOk');
+    openModal(refs.confirmDialog);
+    return;
+  }
+  run();
+}
+
+function isBookTargetFilled(id) {
+  const file = state.files[id];
+  if (!file) return false;
+  const text = file.content;
+  if (id === 'style.css') return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, '') !== '';
+  const bodyMatch = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(text);
+  const body = bodyMatch ? bodyMatch[1] : text;
+  return body.replace(/<!--[\s\S]*?-->/g, '').trim() !== '';
 }
 
 /* ==================================================================
@@ -4047,6 +4381,7 @@ function openInfoDialog(kind) {
       <div class="shortcut-list">
         ${shortcutRow(t('shortcuts.save'), [MOD_KEY, 'S'])}
         ${shortcutRow(t('shortcuts.saveAs'), [MOD_KEY, SHIFT_KEY, 'S'])}
+        ${shortcutRow(t('shortcuts.format'), [MOD_KEY, SHIFT_KEY, 'F'])}
         ${shortcutRow(t('shortcuts.undo'), [MOD_KEY, 'Z'])}
         ${shortcutRow(t('shortcuts.redo'), [MOD_KEY, SHIFT_KEY, 'Z'])}
         ${shortcutRow(t('shortcuts.find'), [MOD_KEY, 'F'])}
@@ -4208,6 +4543,10 @@ function bindEvents() {
     refs.bookTabs.addEventListener('click', (event) => {
       const tab = event.target.closest('[data-book-unit]');
       if (!tab) return;
+      if (bookSearchTimer) {
+        clearTimeout(bookSearchTimer);
+        bookSearchTimer = null;
+      }
       bookUnit = tab.dataset.bookUnit;
       renderBookTabs();
       renderBookList();
@@ -4216,7 +4555,11 @@ function bindEvents() {
   if (refs.bookSearch) {
     refs.bookSearch.addEventListener('input', () => {
       bookQuery = refs.bookSearch.value;
-      renderBookList();
+      if (bookSearchTimer) clearTimeout(bookSearchTimer);
+      bookSearchTimer = setTimeout(() => {
+        bookSearchTimer = null;
+        renderBookList();
+      }, 90);
     });
   }
   if (refs.bookList) {
@@ -4329,6 +4672,12 @@ function bindEvents() {
         if (state.settings.soundEnabled) playKeySound(state.settings.soundPack, state.settings.soundVolume);
         return;
       }
+      if (event.target.id === 'settings-word-wrap') {
+        state.settings.wordWrap = Boolean(event.target.checked);
+        persistSettings();
+        updateEditorWrap();
+        return;
+      }
       if (event.target.id === 'settings-volume') {
         playKeySound(state.settings.soundPack, state.settings.soundVolume);
       }
@@ -4362,6 +4711,11 @@ function bindEvents() {
   refs.saveProject.addEventListener('click', saveProject);
   refs.refreshPreview.addEventListener('click', refreshPreviewManually);
   refs.exportProject.addEventListener('click', exportProject);
+  if (refs.formatCssBtn) refs.formatCssBtn.addEventListener('click', formatActiveDocument);
+  if (refs.quickFixBtn) refs.quickFixBtn.addEventListener('click', applyQuickFixes);
+  if (refs.consoleToggle) refs.consoleToggle.addEventListener('click', () => setConsoleOpen(!consoleOpen));
+  if (refs.consoleClear) refs.consoleClear.addEventListener('click', clearPreviewConsole);
+  window.addEventListener('message', handlePreviewMessage);
   refs.newFileBtn.addEventListener('click', openNewFileDialog);
   refs.deleteFileBtn.addEventListener('click', () => requestDeleteFile(state.activeFile));
 
@@ -4555,6 +4909,12 @@ function bindEvents() {
         if (refs.findDialog.open || document.querySelector('dialog[open]')) return;
         event.preventDefault();
         openFindDialog();
+        return;
+      }
+      if (key === 'f' && event.shiftKey) {
+        if (document.querySelector('dialog[open]')) return;
+        event.preventDefault();
+        formatActiveDocument();
         return;
       }
       if (key === 's') {

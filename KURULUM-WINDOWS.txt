@@ -1,7 +1,7 @@
-Ch1vas Code 1.12.0 - Windows Kurulumu
+Ch1vas Code 1.13.0 - Windows Kurulumu
 ======================================
 
-1) Ch1vas-Code-Setup-1.12.0.exe dosyasina cift tiklayin.
+1) Ch1vas-Code-Setup-1.13.0.exe dosyasina cift tiklayin.
 2) Windows "Windows protected your PC" uyarisi gosterirse:
    More info (Daha fazla bilgi) > Run anyway (Yine de calistir) secin.
    Kurulum dosyasi dijital imzali degildir; bu uyari normaldir.
@@ -12,6 +12,35 @@ Ch1vas Code 1.12.0 - Windows Kurulumu
 5) Masaustu ve Baslat menusunde "Ch1vas Code" kisayolu olusur.
 6) Kaldirmak icin: Ayarlar > Uygulamalar > Ch1vas Code > Kaldir
    veya Baslat menusundeki "Ch1vas Code'u Kaldir" kisayolunu kullanin.
+
+Yenilikler (1.13.0):
+- Kitap uygulamalari ve Sira Sizde kodlari duzenli yazilir:
+  - <style> icindeki CSS kodu style.css dosyasina her ozellik ayri satirda,
+    iki bosluk girintili olarak yazilir; @media gibi bloklar da girintilenir.
+  - index.html dosyasina style.css baglantisi eklenir; bos satirlar temizlenir.
+- Performans iyilestirmeleri:
+  - Yazarken dosya ve sekme listesi sadece degisiklik oldugunda yenilenir.
+  - Kitap aramasinda liste onbellege alinir ve arama kisa sure bekletilerek yapilir.
+  - Durum cubugu ve onizleme gostergesi gereksiz yere guncellenmez.
+- Canli hata denetimi: yazarken hatalar kirmizi alt cizgiyle isaretlenir:
+  - HTML: kapanmayan, fazladan veya yarim etiketler.
+  - CSS: eksik "}" / ";" / ":", fazladan "}", kapatilmayan tirnak ve yorum.
+  - JavaScript: kapanmayan parantez, tirnak ve sozdizimi hatalari.
+  - Araclar cubugundaki "Duzelt" dugmesi (veya Degistir menusu > "Kod
+    hatalarini duzelt") bulunan hatalari tek tikla duzeltir.
+- Otomatik tamamlama: HTML etiketleri, HTML ozellikleri (class, id, src...),
+  CSS ozellikleri ve JavaScript komutlari onerilir.
+- Kod bicimlendirme: Araclar cubugundaki "Bicimlendir" dugmesi veya
+  Ctrl+Shift+F acik CSS dosyasini duzenli satirlara cevirir.
+- Onizleme konsolu: onizlemenin altindaki "Konsol" cubugu console.log,
+  console.warn, console.error ciktilarini ve JavaScript hatalarini gosterir.
+  "Temizle" dugmesi ciktilari siler.
+- Cevrimdisi resim yedegi: internet yoksa veya resim yuklenemezse kirik
+  resim simgesi yerine aciklama yazili yer tutucu resim gosterilir.
+- Kitap kodu eklerken onay: index.html veya style.css doluysa uzerine
+  yazmadan once "Mevcut kod degistirilsin mi?" diye sorar.
+- Ayarlar > Duzenleyici bolumune "Uzun satirlari alt satira kaydir"
+  (Word Wrap) secenegi eklendi.
 
 Yenilikler (1.12.0):
 - Acilistaki guncelleme taramasi artik gizli calisir:

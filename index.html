@@ -102,6 +102,9 @@
                 <button class="menu-item" type="button" role="menuitem" data-action="move-line-up"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.moveLineUp">Move line up</span><span class="menu-shortcut">Alt ↑</span></button>
                 <button class="menu-item" type="button" role="menuitem" data-action="move-line-down"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.moveLineDown">Move line down</span><span class="menu-shortcut">Alt ↓</span></button>
                 <div class="menu-sep" role="separator"></div>
+                <button class="menu-item" type="button" role="menuitem" data-action="format-css"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.formatCss">Format CSS file</span><span class="menu-shortcut">Ctrl Shift F</span></button>
+                <button class="menu-item" type="button" role="menuitem" data-action="quick-fix"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.quickFix">Fix code errors</span><span class="menu-shortcut"></span></button>
+                <div class="menu-sep" role="separator"></div>
                 <button class="menu-item" type="button" role="menuitem" data-action="indent-more"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.indent">Indent</span><span class="menu-shortcut">Tab</span></button>
                 <button class="menu-item" type="button" role="menuitem" data-action="indent-less"><span class="menu-check"></span><span class="menu-label" data-i18n="menu.outdent">Outdent</span><span class="menu-shortcut">Shift Tab</span></button>
                 <div class="menu-sep" role="separator"></div>
@@ -252,6 +255,12 @@
             <button class="tool-btn tool-btn-icon" id="panel-toggle" type="button" aria-pressed="true" title="Toggle panels (Ctrl+B)" aria-label="Toggle Files, DOM and CSS panels" data-i18n-title="toolbar.panelsTitle" data-i18n-aria-label="toolbar.panelsAria">
               <i data-lucide="panel-right"></i><span class="tool-label" data-i18n="toolbar.panels">Panels</span>
             </button>
+            <button class="tool-btn tool-btn-icon" id="format-css" type="button" title="Format CSS file (Ctrl+Shift+F)" aria-label="Format CSS file" data-i18n-title="toolbar.formatTitle" data-i18n-aria-label="toolbar.formatTitle">
+              <i data-lucide="braces"></i><span class="tool-label" data-i18n="toolbar.format">Format</span>
+            </button>
+            <button class="tool-btn tool-btn-icon" id="quick-fix" type="button" title="Fix code errors automatically" aria-label="Fix code errors automatically" data-i18n-title="toolbar.fixTitle" data-i18n-aria-label="toolbar.fixTitle">
+              <i data-lucide="wrench"></i><span class="tool-label" data-i18n="toolbar.fix">Fix</span>
+            </button>
             <button class="tool-btn tool-btn-icon" id="refresh-preview" type="button" title="Refresh preview" aria-label="Refresh preview" data-i18n-title="toolbar.refreshTitle" data-i18n-aria-label="toolbar.refreshAria">
               <i data-lucide="refresh-cw"></i><span class="tool-label" data-i18n="toolbar.refresh">Refresh</span>
             </button>
@@ -294,6 +303,18 @@
                 </div>
                 <div class="preview-canvas" id="preview-canvas">
                   <iframe id="preview-frame" title="Live preview of index.html"></iframe>
+                </div>
+                <div class="preview-console" id="preview-console">
+                  <div class="preview-console-bar">
+                    <button class="console-toggle" id="console-toggle" type="button" aria-expanded="false" title="Show or hide the preview console" data-i18n-title="console.toggleTitle">
+                      <i data-lucide="terminal"></i><span data-i18n="console.title">Console</span>
+                      <span class="console-badge" id="console-badge" hidden>0</span>
+                    </button>
+                    <button class="console-clear" id="console-clear" type="button" title="Clear console output" data-i18n-title="console.clearTitle">
+                      <i data-lucide="trash-2"></i><span data-i18n="console.clear">Clear</span>
+                    </button>
+                  </div>
+                  <div class="console-body" id="console-body" hidden></div>
                 </div>
               </section>
             </div>
