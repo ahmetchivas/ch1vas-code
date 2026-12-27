@@ -1,6 +1,8 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const http = require('node:http');
+const crypto = require('node:crypto');
 const { autoUpdater } = require('electron-updater');
 
 app.setName('Ch1vas Code');
@@ -52,6 +54,49 @@ function createWindow() {
   });
 }
 
+// Small local server for "Open in browser": it serves only the page that the
+// user asked to open, on 127.0.0.1 with a one-time token, so the default
+// browser can show the code without saving any files.
+let previewServer = null;
+let previewServerPort = 0;
+let previewPage = null;
+
+function ensurePreviewServer() {
+  if (previewServer) return Promise.resolve(previewServerPort);
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      let pathname = '/';
+      try {
+        pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
+      } catch {
+        pathname = '/';
+      }
+      const match = /^\/preview\/([a-f0-9]{32})\/?$/.exec(pathname);
+      if (!match || !previewPage || match[1] !== previewPage.token) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not found');
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(previewPage.html);
+    });
+    server.on('error', (error) => {
+      previewServer = null;
+      previewServerPort = 0;
+      reject(error);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      previewServer = server;
+      previewServerPort = server.address().port;
+      resolve(previewServerPort);
+    });
+  });
+}
+
 function registerProjectHandlers() {
   // Ask the user for a project folder (Dreamweaver-style "Save in" folder).
   ipcMain.handle('ch1vas:pick-folder', async (event) => {
@@ -91,6 +136,21 @@ function registerProjectHandlers() {
       return { folder, files, order };
     } catch (error) {
       return { folder, files: {}, order: [], error: String((error && error.message) || error) };
+    }
+  });
+
+  // Open the current page in the user's default browser.
+  ipcMain.handle('ch1vas:open-in-browser', async (_event, payload) => {
+    try {
+      const html = payload && typeof payload.html === 'string' ? payload.html : '';
+      if (!html.trim()) return { ok: false, error: 'No HTML to show' };
+      const port = await ensurePreviewServer();
+      previewPage = { token: crypto.randomBytes(16).toString('hex'), html };
+      const url = `http://127.0.0.1:${port}/preview/${previewPage.token}/`;
+      await shell.openExternal(url);
+      return { ok: true, url };
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) };
     }
   });
 
@@ -237,6 +297,18 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  if (previewServer) {
+    try {
+      previewServer.close();
+    } catch {
+      /* The server is already closed. */
+    }
+    previewServer = null;
+    previewServerPort = 0;
+  }
 });
 
 app.on('window-all-closed', () => {

@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('ch1vasDesktop', {
   pickFolder: () => ipcRenderer.invoke('ch1vas:pick-folder'),
   openFolder: () => ipcRenderer.invoke('ch1vas:open-folder'),
   saveFiles: (folder, files) => ipcRenderer.invoke('ch1vas:save-files', folder, files),
+  openInBrowser: (html) => ipcRenderer.invoke('ch1vas:open-in-browser', { html }),
 });
 
 contextBridge.exposeInMainWorld('ch1vasUpdater', {

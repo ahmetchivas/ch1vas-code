@@ -79,7 +79,7 @@ const THEME_KEY = 'ch1vas-theme';
 const SETTINGS_KEY = 'ch1vas-settings';
 const SAVE_FOLDER_KEY = 'ch1vas-save-folder';
 const PROJECT_KEY = 'ch1vas-code-project-v2';
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.14.0';
 const THEME_IDS = ['dark', 'light', 'midnight', 'forest', 'ocean', 'sepia', 'sunset'];
 const LIGHT_THEME_IDS = new Set(['light', 'sepia']);
 const THEME_SWATCH_COLORS = {
@@ -277,6 +277,7 @@ const refs = {
   saveState: $('save-state'),
   saveStateText: $('save-state-text'),
   refreshPreview: $('refresh-preview'),
+  openBrowser: $('open-browser'),
   exportProject: $('export-project'),
   saveProject: $('save-project'),
   newFileBtn: $('new-file-btn'),
@@ -1386,7 +1387,20 @@ function buildConsoleHook() {
 </script>`;
 }
 
-function buildPreviewDocument() {
+// Inline project JS files that the page loads with a relative <script src>.
+function inlineLocalScripts(html) {
+  return html.replace(
+    /<script\b([^>]*?)\bsrc\s*=\s*["'](?:\.\/)?([A-Za-z0-9][A-Za-z0-9._-]*\.js)["']([^>]*)>\s*<\/script>/gi,
+    (match, before, name, after) => {
+      const file = state.files[name];
+      if (!file || fileExtension(name) !== 'js') return match;
+      const safe = String(file.content || '').replace(/<\/script/gi, '<\\/script');
+      return `<script${before}${after} data-ch1-inlined="${name}">\n${safe}\n</script>`;
+    },
+  );
+}
+
+function buildPreviewDocument({ standalone = false } = {}) {
   const htmlSource = state.files[getPreviewFileId()]?.content ?? '';
   const cssSource = state.files['style.css']?.content ?? '';
   const safeCss = cssSource.replace(/<\/style/gi, '<\\/style');
@@ -1403,7 +1417,57 @@ function buildPreviewDocument() {
   } else {
     output = `${hook}\n${styleTag}\n${output}`;
   }
+  if (standalone) output = inlineLocalScripts(output);
   return output;
+}
+
+function buildBrowserDocument() {
+  const fileId = getPreviewFileId();
+  if (!fileId) return null;
+  let html = buildPreviewDocument({ standalone: true });
+  if (!/<title\b[^>]*>/i.test(html)) {
+    const titleTag = `<title>${escapeHtml(fileId)}</title>`;
+    const headMatch = /<head\b[^>]*>/i.exec(html);
+    if (headMatch) {
+      html = `${html.slice(0, headMatch.index + headMatch[0].length)}\n${titleTag}${html.slice(headMatch.index + headMatch[0].length)}`;
+    } else {
+      html = `${titleTag}\n${html}`;
+    }
+  }
+  return { html, fileId };
+}
+
+// Open the current page in the system browser. The desktop app serves it from
+// a local 127.0.0.1 address; the web version opens a new tab.
+async function openInBrowser() {
+  const doc = buildBrowserDocument();
+  if (!doc) {
+    toast(t('toast.openBrowserNoHtml'), 'warn', 'TriangleAlert');
+    return;
+  }
+  if (isElectronBridge() && typeof window.ch1vasDesktop.openInBrowser === 'function') {
+    try {
+      const result = await window.ch1vasDesktop.openInBrowser(doc.html);
+      if (result && result.ok) {
+        toast(t('toast.openedInBrowser', { file: doc.fileId }), 'success', 'ExternalLink');
+        return;
+      }
+      toast(t('toast.openBrowserFailed', { message: (result && result.error) || 'Error' }), 'warn', 'TriangleAlert');
+      return;
+    } catch (error) {
+      toast(t('toast.openBrowserFailed', { message: String(error?.message || error) }), 'warn', 'TriangleAlert');
+      return;
+    }
+  }
+  const url = URL.createObjectURL(new Blob([doc.html], { type: 'text/html;charset=utf-8' }));
+  const opened = window.open(url, '_blank');
+  if (!opened) {
+    URL.revokeObjectURL(url);
+    toast(t('toast.openBrowserBlocked'), 'warn', 'TriangleAlert');
+    return;
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast(t('toast.openedInBrowser', { file: doc.fileId }), 'success', 'ExternalLink');
 }
 
 function renderConsole() {
@@ -3669,6 +3733,9 @@ function handleAction(action, item) {
     case 'refresh':
       refreshPreviewManually();
       break;
+    case 'open-browser':
+      openInBrowser();
+      break;
     case 'undo':
       undo(view);
       view?.focus();
@@ -4710,6 +4777,7 @@ function bindEvents() {
   refs.panelToggle.addEventListener('click', manualTogglePanels);
   refs.saveProject.addEventListener('click', saveProject);
   refs.refreshPreview.addEventListener('click', refreshPreviewManually);
+  if (refs.openBrowser) refs.openBrowser.addEventListener('click', openInBrowser);
   refs.exportProject.addEventListener('click', exportProject);
   if (refs.formatCssBtn) refs.formatCssBtn.addEventListener('click', formatActiveDocument);
   if (refs.quickFixBtn) refs.quickFixBtn.addEventListener('click', applyQuickFixes);
